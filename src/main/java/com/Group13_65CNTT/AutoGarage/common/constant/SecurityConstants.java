@@ -25,7 +25,7 @@ public final class SecurityConstants {
     public static final String HAS_ROLE_RECEPTIONIST_OR_ADMIN = HAS_ROLE_ADMIN_OR_RECEPTIONIST;
     public static final String HAS_ROLE_RECEPTIONIST_OR_TECHNICIAN_OR_ADMIN = "hasAnyRole('ADMIN','RECEPTIONIST','TECHNICIAN')";
     public static final String HAS_ROLE_PAYROLL_MANAGER = "hasAnyRole('ADMIN', 'RECEPTIONIST')";
-    public static final String HAS_ROLE_PAYROLL_VIEW = "hasAnyRole('ADMIN', 'RECEPTIONIST', 'TECHNICIAN')";
+    public static final String HAS_ROLE_PAYROLL_VIEW = "hasAnyRole('ADMIN', 'RECEPTIONIST', 'TECHNICIAN', 'WAREHOUSE_STAFF')";
     public static final String HAS_ANY_ROLE = "isAuthenticated()";
     public static final String HAS_STAFF_OR_ADMIN =
             "hasAnyRole('ADMIN','RECEPTIONIST','WAREHOUSE_STAFF','TECHNICIAN')";

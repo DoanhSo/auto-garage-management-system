@@ -167,7 +167,7 @@ export const links: ReadonlyArray<NavItem> = [
     label: 'Phiếu lương của tôi',
     icon: Banknote,
     section: 'NHÂN SỰ & LƯƠNG',
-    allowedRoles: ['TECHNICIAN'],
+    allowedRoles: ['TECHNICIAN', 'WAREHOUSE_STAFF'],
   },
   {
     to: '/billing/invoices',

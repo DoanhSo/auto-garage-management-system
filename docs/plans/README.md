@@ -36,3 +36,6 @@
 | 2026-11 | [Lễ tân tạo hoặc nối tài khoản cho khách có sẵn](2026-11-customer-account-linking.md) | partial | Chưa xác minh trên trình duyệt; chưa bật xác thực email để tự nối |
 | 2026-11 | [Báo cáo tổng kết dự án](2026-11-bao-cao-tong-ket-du-an.md) | done (chưa /converge) | Step 5 chưa làm: chưa có ảnh chụp màn hình thật; chưa điền tên thành viên trên trang bìa |
 | 2026-11 | [Cổng 5173, chụp ảnh đính kèm, VAT 8%, mã VietQR](2026-11-port-camera-vat-vietqr.md) | done (chưa /converge) | Chưa thử chụp ảnh và quét QR trên thiết bị thật (AC-5, AC-13); .env người dùng còn FRONTEND_PORT=3000 |
+| 2026-11 | [Viết lại báo cáo bài tập lớn theo 3 phần, có Use Case và ERD Chen](2026-11-bao-cao-do-an-chuan.md) | done (chưa /converge) | 41 trang, chưa có ảnh chụp màn hình; người dùng đã sửa tiếp bản Word ở thư mục Downloads (thêm logo bìa) |
+| 2026-12 | [Vẽ lại luồng đăng nhập Keycloak và bố cục ERD Chen tổng quan](2026-12-fix-keycloak-flow-and-erd-layout.md) | done (chưa /converge) | Lưu trước khi ghi đè bằng plan dong-goi-bao-cao-zip |
+| 2026-12 | [Đóng gói báo cáo và các hình thành file zip](2026-12-dong-goi-bao-cao-zip.md) | done (chưa /converge) | Zip ở thư mục Downloads; ảnh lấy từ bản Word người dùng gửi ngày 01/12/2026 |

@@ -141,4 +141,32 @@ describe('PayrollManagerView', () => {
     expect(name).toHaveAttribute('href', '/staff?tab=profiles&employeeId=5');
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  it('shows the manager their own payslips in the "Phiếu lương của tôi" tab', async () => {
+    server.use(
+      http.get('/api/v1/payroll/my-payslips', () =>
+        HttpResponse.json(
+          envelope(
+            page([
+              {
+                periodCode: `PAY-${monthKey}`,
+                fromDate: period.fromDate,
+                toDate: period.toDate,
+                periodStatus: 'APPROVED',
+                item,
+                sessions: [],
+                commissions: [],
+              },
+            ]),
+          ),
+        ),
+      ),
+    );
+    const user = renderView('/payroll?tab=monthly');
+
+    await user.click(await screen.findByRole('button', { name: 'Phiếu lương của tôi' }));
+
+    expect(screen.getByLabelText('địa chỉ')).toHaveTextContent('tab=mine');
+    expect(await screen.findByRole('button', { name: /Xem phiếu/ })).toBeVisible();
+  });
 });

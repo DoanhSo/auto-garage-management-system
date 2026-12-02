@@ -276,7 +276,7 @@ Bảng 2.4. Đặc tả use case UC01 – Đăng nhập
 | Tác nhân | Mọi vai trò |
 | Mô tả | Người dùng đăng nhập để sử dụng các chức năng theo vai trò |
 | Tiền điều kiện | Tài khoản đã tồn tại và đang hoạt động |
-| Luồng chính | 1. Người dùng nhập tên đăng nhập và mật khẩu. 2. Hệ thống gửi thông tin đến máy chủ định danh để xác thực. 3. Máy chủ định danh trả về chuỗi xác thực có chữ ký. 4. Hệ thống đối chiếu tài khoản trong CSDL (còn hoạt động, chưa bị xóa, đúng phiên bản quyền). 5. Hệ thống hiển thị màn hình làm việc theo vai trò |
+| Luồng chính | 1. Người dùng nhập tên đăng nhập và mật khẩu; trình duyệt gửi trực tiếp thông tin xác thực tới máy chủ định danh (mật khẩu không đi qua máy chủ ứng dụng). 2. Máy chủ định danh xác thực tài khoản và trả về chuỗi xác thực ký số RS256. 3. Khi trình duyệt gọi API kèm chuỗi xác thực, máy chủ ứng dụng tải khóa công khai từ máy chủ định danh (theo chiều đọc một chiều) để kiểm tra chữ ký và hạn dùng. 4. Máy chủ ứng dụng đối chiếu tài khoản trong CSDL nghiệp vụ (còn hoạt động, chưa bị xóa, đúng phiên bản quyền) và trả dữ liệu phù hợp vai trò |
 | Luồng ngoại lệ | Sai mật khẩu: báo "Tên đăng nhập hoặc mật khẩu không đúng". Tài khoản bị khóa hoặc đổi vai trò: phiên cũ bị từ chối ngay, yêu cầu đăng nhập lại |
 | Hậu điều kiện | Người dùng có phiên làm việc hợp lệ; thời điểm đăng nhập được ghi nhận |
 
@@ -358,7 +358,7 @@ Hệ thống được xây dựng theo mô hình **khách – chủ ba lớp**, 
 
 ![Hình 2.9. Kiến trúc tổng thể của hệ thống](img/kien-truc.png){w=15}
 
-Việc giao phần đăng nhập và lưu mật khẩu cho một máy chủ định danh chuyên dụng giúp hệ thống không phải tự xử lý phần nhạy cảm nhất. Máy chủ ứng dụng chỉ kiểm tra chữ ký của chuỗi xác thực và đối chiếu tài khoản trong CSDL của mình.
+Việc tách riêng máy chủ định danh giúp mật khẩu và quy trình xác thực đi thẳng từ trình duyệt tới máy chủ định danh, không đi qua máy chủ ứng dụng. Theo nguyên tắc tin cậy một chiều, máy chủ định danh không kết nối ngược và không biết tới máy chủ ứng dụng hay dữ liệu nghiệp vụ; máy chủ ứng dụng chỉ chủ động tải khóa công khai để xác minh chữ ký chuỗi xác thực và đối chiếu tài khoản trong CSDL nghiệp vụ.
 
 ### 2.3.2. Kiến trúc phân lớp phía máy chủ
 
@@ -378,7 +378,7 @@ Hình 2.11 mô tả luồng đăng nhập và kiểm tra quyền.
 
 Các điểm chính của thiết kế bảo mật:
 
-- **Mật khẩu chỉ nằm ở máy chủ định danh.** CSDL nghiệp vụ không lưu mật khẩu; tài khoản hai bên được liên kết qua mã định danh.
+- **Mật khẩu chỉ nằm ở máy chủ định danh; nguyên tắc tin cậy một chiều.** Trình duyệt xác thực trực tiếp với máy chủ định danh, không gửi mật khẩu qua máy chủ ứng dụng; máy chủ định danh hoàn toàn không biết máy chủ ứng dụng để tránh rò rỉ dữ liệu tài nguyên. Máy chủ ứng dụng chỉ tải khóa công khai một chiều để xác minh chữ ký RS256, kết hợp cookie phiên chỉ máy chủ đọc nhằm bảo vệ phiên làm việc an toàn.
 - **Thu hồi phiên tức thì.** Mỗi tài khoản có một số phiên bản quyền. Khi bị khóa, đổi vai trò hoặc xóa, số này tăng lên nên mọi phiên cũ bị từ chối ngay, không phải chờ hết hạn.
 - **Phân quyền hai lớp**: theo vai trò trên từng chức năng và theo đối tượng dữ liệu. Ví dụ, khách hàng chỉ xem được báo giá thuộc xe của chính mình.
 - **Nhật ký kiểm toán** ghi lại thao tác quan trọng trong cùng giao dịch: nếu không ghi được nhật ký thì thao tác cũng bị hủy.

@@ -49,6 +49,7 @@ import {
   type PayrollItem,
 } from '../types/payroll';
 import { EmployeeWorkSummaryModal } from './EmployeeWorkSummaryModal';
+import { MyPayslipsTable } from './MyPayslipsTable';
 import { PayrollAdjustModal } from './PayrollAdjustModal';
 import { ShiftBonusPolicyPanel } from './ShiftBonusPolicyPanel';
 
@@ -417,6 +418,8 @@ export function PayrollManagerView({ canApprove }: { canApprove: boolean }) {
           </div>
         </section>
       )}
+
+      {tab === 'mine' && <MyPayslipsTable />}
 
       {tab === 'bonus' && query.isSuccess && (
         <ShiftBonusPolicyPanel

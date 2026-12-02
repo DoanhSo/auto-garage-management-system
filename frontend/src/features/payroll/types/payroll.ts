@@ -157,11 +157,12 @@ export interface PayrollItemAdjustInput {
 }
 
 /** Sub-screens of /payroll, kept in `?tab=` so the sidebar tree and the page tabs agree. */
-export const PAYROLL_TABS = ['monthly', 'bonus'] as const;
+export const PAYROLL_TABS = ['monthly', 'bonus', 'mine'] as const;
 export type PayrollTab = (typeof PAYROLL_TABS)[number];
 export const payrollTabLabels: Record<PayrollTab, string> = {
   monthly: 'Bảng lương tháng',
   bonus: 'Chính sách thưởng ca',
+  mine: 'Phiếu lương của tôi',
 };
 
 /** Mirrors PayrollConstants on the backend: per-order bonus by the order's rank within one shift. */

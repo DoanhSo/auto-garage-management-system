@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isNavActive } from './navMatch';
 import { navForRole } from './navItems';
+import { PAYROLL_VIEW_ROLES } from '../access';
 
 const hrLabels = (role: Parameters<typeof navForRole>[0]) =>
   navForRole(role)
@@ -21,9 +22,13 @@ describe('HR sidebar hubs', () => {
     expect(hrLabels('TECHNICIAN')).toEqual(['Khoang & ca làm việc', 'Phiếu lương của tôi']);
   });
 
-  it('shows no HR entry to customers and warehouse staff', () => {
+  it('shows no HR entry to customers', () => {
     expect(hrLabels('CUSTOMER')).toEqual([]);
-    expect(hrLabels('WAREHOUSE_STAFF')).toEqual([]);
+  });
+
+  it('gives warehouse staff only their own payslip, which the payroll route also allows', () => {
+    expect(hrLabels('WAREHOUSE_STAFF')).toEqual(['Phiếu lương của tôi']);
+    expect(PAYROLL_VIEW_ROLES).toContain('WAREHOUSE_STAFF');
   });
 
   it('lights exactly one hub for a page address', () => {

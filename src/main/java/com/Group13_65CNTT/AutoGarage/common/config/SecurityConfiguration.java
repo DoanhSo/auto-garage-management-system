@@ -185,7 +185,8 @@ public class SecurityConfiguration {
                                     .hasAnyRole(
                                             Role.ADMIN.name(),
                                             Role.RECEPTIONIST.name(),
-                                            Role.TECHNICIAN.name())
+                                            Role.TECHNICIAN.name(),
+                                            Role.WAREHOUSE_STAFF.name())
                                     .requestMatchers(
                                             ApiPaths.ESTIMATES_BASE,
                                             ApiPaths.ESTIMATES_WILDCARD,

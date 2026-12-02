@@ -592,6 +592,18 @@ class SecurityIntegrationTests extends IntegrationTestSupport {
     }
 
     @Test
+    void warehouseAndTechnicianReadOwnPayslipsButCustomerCannot() throws Exception {
+        for (String name : List.of("security_warehouse", "security_tech")) {
+            perform(get("/api/v1/payroll/my-payslips").header("Authorization", "Bearer " + token(name)))
+                    .andExpect(status().isOk());
+        }
+        perform(get("/api/v1/payroll/my-payslips").header("Authorization", "Bearer " + token("security_customer_a")))
+                .andExpect(status().isForbidden());
+        perform(get("/api/v1/payroll/periods").header("Authorization", "Bearer " + token("security_warehouse")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void onlyFrontDeskCanBuildVietQr() throws Exception {
         for (String name : List.of("security_warehouse", "security_tech", "security_customer_a")) {
             perform(
