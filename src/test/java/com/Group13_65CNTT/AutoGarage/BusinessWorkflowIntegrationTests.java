@@ -149,7 +149,9 @@ class BusinessWorkflowIntegrationTests extends IntegrationTestSupport {
         authenticate(ADMIN, "ADMIN");
         var invoice = billing.issueInvoice(ADMIN, InvoiceIssueRequest.builder().repairOrderId(orderId).requestKey("wf-invoice").build());
         sync();
-        assertThat(invoice.getTotalAmount()).isEqualByComparingTo(returnOnePart ? "280500" : "326000");
+        // Client tax amounts are ignored: VAT 8% on the pre-tax total (230.000 + 90.000, or 230.000 + 45.000 after a return).
+        assertThat(invoice.getTotalAmount()).isEqualByComparingTo(returnOnePart ? "297000" : "345600");
+        assertThat(invoice.getTaxRate()).isEqualByComparingTo("8");
         assertThat(billing.issueInvoice(ADMIN, InvoiceIssueRequest.builder().repairOrderId(orderId).requestKey("wf-invoice").build()).getId()).isEqualTo(invoice.getId());
         var paymentRequest = PaymentReceiveRequest.builder().invoiceId(invoice.getId()).amount(invoice.getTotalAmount())
                 .paymentMethod(PaymentMethod.CASH).requestKey("wf-cash").build();

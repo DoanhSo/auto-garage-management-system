@@ -11,7 +11,14 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Badge, Button, PageHeader, Loading, QueryError } from '../../../shared/components/ui';
+import {
+  Badge,
+  Button,
+  PageHeader,
+  Loading,
+  QueryError,
+  TableSkeleton,
+} from '../../../shared/components/ui';
 import { DataTable, Pagination } from '../../../shared/components/DataTable';
 import { MetricGrid } from '../../../shared/components/MetricGrid';
 import { useToast } from '../../../app/providers/ToastProvider';
@@ -20,6 +27,7 @@ import { errorMessage } from '../../../shared/api/errors';
 import { useRepairOrdersQuery } from '../../repair/hooks/useRepair';
 import { useVehiclesQuery } from '../../vehicle/hooks/useVehicles';
 import { useUiPolicy } from '../../../shared/config/policy';
+import { useTableSearchParams } from '../../../shared/hooks/useTableSearchParams';
 import { money, formatDate, formatDateTime, formatPlate } from '../../../shared/utils/format';
 import { useEstimatesQuery, useSendEstimateMutation } from '../hooks/useEstimate';
 import { EstimateEditor } from '../components/EstimateEditor';
@@ -29,6 +37,12 @@ import type { Estimate, EstimateStatus } from '../types/estimate';
 import { estimateStatusLabels } from '../types/estimate';
 
 type BadgeVariant = 'primary' | 'secondary' | 'success' | 'warning' | 'danger';
+
+/** "gồm VAT 8%: 100.000 ₫"; the rate comes from the lines, older estimates only show the amount. */
+function vatLabel(estimate: Estimate) {
+  const rate = estimate.items?.find((item) => item.taxRate != null)?.taxRate;
+  return `gồm ${rate != null ? `VAT ${Number(rate)}%` : 'thuế'}: ${money(estimate.taxAmount)}`;
+}
 
 const statusVariant: Record<string, BadgeVariant> = {
   APPROVED: 'success',
@@ -45,12 +59,16 @@ function ReadyEstimates({
   const notify = useToast();
   const { user } = useAuth();
   const isCustomer = user?.role === 'CUSTOMER';
-  const [status, setStatus] = useState<EstimateStatus | 'ALL'>('ALL');
-  const [kind, setKind] = useState<'ALL' | 'INITIAL' | 'SUPPLEMENTAL'>('ALL');
-  const [keyword, setKeyword] = useState('');
+  const table = useTableSearchParams(policy);
+  const rawStatus = table.params.get('status');
+  const status: EstimateStatus | 'ALL' =
+    rawStatus && rawStatus in estimateStatusLabels ? (rawStatus as EstimateStatus) : 'ALL';
+  const rawKind = table.params.get('kind');
+  const kind: 'ALL' | 'INITIAL' | 'SUPPLEMENTAL' =
+    rawKind === 'INITIAL' || rawKind === 'SUPPLEMENTAL' ? rawKind : 'ALL';
+  const keyword = table.params.get('keyword') ?? '';
   const sendMutation = useSendEstimateMutation();
-  const [page, setPage] = useState(0);
-  const [size, setSize] = useState(policy.paginationDefaultSize);
+  const { page, size } = table;
 
   const [createOpen, setCreateOpen] = useState(false);
   const [selectedEstimate, setSelectedEstimate] = useState<Estimate | null>(null);
@@ -186,17 +204,17 @@ function ReadyEstimates({
       {
         accessorKey: 'totalAmount',
         header: 'Tổng tiền dự toán',
+        meta: { align: 'right' },
         cell: ({ row }) => (
-          <div className="account-cell">
-            <div>
-              <strong>{money(row.original.totalAmount)}</strong>
-              {Number(row.original.discountAmount) > 0 && (
-                <span>
-                  Tạm tính {money(row.original.subtotal)} − giảm{' '}
-                  {money(row.original.discountAmount)}
-                </span>
-              )}
-            </div>
+          <div className="two-lines">
+            <strong>{money(row.original.totalAmount)}</strong>
+            {Number(row.original.discountAmount) > 0 && (
+              <span>
+                Tạm tính {money(row.original.subtotal)} − giảm{' '}
+                {money(row.original.discountAmount)}
+              </span>
+            )}
+            {Number(row.original.taxAmount) > 0 && <span>{vatLabel(row.original)}</span>}
           </div>
         ),
       },
@@ -241,12 +259,12 @@ function ReadyEstimates({
     [orderMap, vehicleMap, isCustomer],
   );
 
+  const isFiltered = status !== 'ALL' || kind !== 'ALL' || keyword.trim() !== '';
+
   return (
     <>
       <PageHeader
-        eyebrow="DỊCH VỤ & XƯỞNG"
         title="Báo giá dịch vụ & phụ tùng"
-        description="Quản lý các bản dự toán chi phí sửa chữa, gửi khách hàng và phê duyệt từng hạng mục."
         actions={
           <>
             <Button variant="secondary" onClick={() => refetch()} pending={isFetching}>
@@ -300,12 +318,14 @@ function ReadyEstimates({
             <Button
               variant="ghost"
               className="filter-reset"
-              disabled={status === 'ALL' && kind === 'ALL' && !keyword}
+              disabled={!isFiltered}
               onClick={() => {
-                setStatus('ALL');
-                setKind('ALL');
-                setKeyword('');
-                setPage(0);
+                table.update({
+                  status: undefined,
+                  kind: undefined,
+                  keyword: undefined,
+                  page: undefined,
+                });
               }}
             >
               <RotateCcw size={14} />
@@ -320,7 +340,9 @@ function ReadyEstimates({
                 className="input"
                 placeholder="Mã báo giá, mã lệnh, biển số…"
                 value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
+                onChange={(e) =>
+                  table.update({ keyword: e.target.value || undefined, page: undefined })
+                }
               />
             </div>
             <div className="user-filter-field">
@@ -329,7 +351,13 @@ function ReadyEstimates({
                 id="estimate-kind-filter"
                 className="select"
                 value={kind}
-                onChange={(e) => setKind(e.target.value as 'ALL' | 'INITIAL' | 'SUPPLEMENTAL')}
+                onChange={(e) => {
+                  const nextKind = e.target.value;
+                  table.update({
+                    kind: nextKind === 'ALL' ? undefined : nextKind,
+                    page: undefined,
+                  });
+                }}
               >
                 <option value="ALL">Tất cả loại</option>
                 <option value="INITIAL">Ban đầu</option>
@@ -343,8 +371,11 @@ function ReadyEstimates({
                 className="select"
                 value={status}
                 onChange={(e) => {
-                  setStatus(e.target.value as EstimateStatus | 'ALL');
-                  setPage(0);
+                  const nextStatus = e.target.value;
+                  table.update({
+                    status: nextStatus === 'ALL' ? undefined : nextStatus,
+                    page: undefined,
+                  });
                 }}
               >
                 <option value="ALL">Tất cả trạng thái</option>
@@ -359,7 +390,7 @@ function ReadyEstimates({
         </div>
 
         {isLoading ? (
-          <Loading label="Đang tải danh sách báo giá…" />
+          <TableSkeleton columns={columns.length} rows={6} label="Đang tải danh sách báo giá…" />
         ) : isError ? (
           <QueryError error={error} retry={() => refetch()} />
         ) : (
@@ -369,6 +400,14 @@ function ReadyEstimates({
               columns={columns}
               data={estimates}
               busy={isFetching}
+              emptyTitle={isFiltered ? 'Không tìm thấy báo giá phù hợp' : 'Chưa có báo giá nào'}
+              emptyDescription={
+                isFiltered
+                  ? 'Thử đặt lại bộ lọc hoặc đổi từ khóa tìm kiếm.'
+                  : !isCustomer
+                    ? 'Lập báo giá mới cho lệnh sửa chữa để gửi khách hàng duyệt.'
+                    : 'Báo giá sẽ hiển thị tại đây khi xưởng lập dự toán cho xe của bạn.'
+              }
             />
             <Pagination
               page={page}
@@ -377,8 +416,7 @@ function ReadyEstimates({
               policy={policy}
               disabled={isFetching}
               onChange={(nextPage, nextSize) => {
-                setPage(nextPage);
-                setSize(nextSize);
+                table.update({ page: nextPage, size: nextSize });
               }}
             />
           </>

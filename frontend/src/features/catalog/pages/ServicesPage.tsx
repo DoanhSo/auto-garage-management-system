@@ -16,10 +16,10 @@ import { useAuth } from '../../../app/providers/AuthProvider';
 import {
   Button,
   ConfirmDialog,
-  Loading,
   PageHeader,
   QueryError,
   StatusBadge,
+  TableSkeleton,
 } from '../../../shared/components/ui';
 import { DataTable } from '../../../shared/components/DataTable';
 import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
@@ -61,7 +61,14 @@ export function ServicesPage() {
     };
   }, [debouncedSearch, serviceType, isActive]);
 
-  const { data: services = [], isLoading, isError, error, refetch } = useServicesQuery(queryParams);
+  const {
+    data: services = [],
+    isLoading,
+    isFetching,
+    isError,
+    error,
+    refetch,
+  } = useServicesQuery(queryParams);
   const deleteMutation = useDeleteServiceMutation();
   const activateMutation = useActivateServiceMutation();
   const activatingId = activateMutation.isPending ? activateMutation.variables : null;
@@ -137,6 +144,7 @@ export function ServicesPage() {
       {
         id: 'unitPrice',
         header: 'Đơn giá tiền công',
+        meta: { align: 'right' },
         cell: ({ row }) => (
           <div>
             <strong className="credit-amount">{money(row.original.unitPrice)}</strong>
@@ -258,9 +266,7 @@ export function ServicesPage() {
   return (
     <>
       <PageHeader
-        eyebrow="DANH MỤC DỊCH VỤ"
         title="Bảng giá & Dịch vụ"
-        description="Quản lý bảng giá tiền công kỹ thuật, định mức thời gian tiêu chuẩn và cấu hình các gói bảo dưỡng định kỳ."
         actions={
           isAdmin ? (
             <Button ref={createTrigger} variant="primary" onClick={handleOpenCreate}>
@@ -295,7 +301,7 @@ export function ServicesPage() {
         />
 
         {isLoading ? (
-          <Loading label="Đang tải danh mục dịch vụ…" />
+          <TableSkeleton columns={columns.length} rows={6} label="Đang tải danh mục dịch vụ…" />
         ) : isError ? (
           <QueryError error={error} retry={() => refetch()} />
         ) : compact ? (
@@ -311,7 +317,10 @@ export function ServicesPage() {
           <DataTable<Service>
             columns={columns}
             data={services}
+            busy={isFetching}
             caption="Danh sách dịch vụ & tiền công"
+            emptyTitle="Chưa có dịch vụ nào phù hợp"
+            emptyDescription="Thử xóa bộ lọc hoặc thêm dịch vụ mới vào bảng giá."
           />
         )}
       </section>

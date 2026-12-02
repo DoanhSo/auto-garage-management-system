@@ -31,6 +31,7 @@ import {
   Loading,
   QueryError,
   ConfirmDialog,
+  TableSkeleton,
 } from '../../../shared/components/ui';
 import { DataTable, Pagination } from '../../../shared/components/DataTable';
 import { MetricGrid } from '../../../shared/components/MetricGrid';
@@ -706,9 +707,7 @@ function ReadyScheduling({ policy }: { policy: UiPolicy }) {
   return (
     <>
       <PageHeader
-        eyebrow="DỊCH VỤ & XƯỞNG"
         title="Khoang sửa chữa & lịch ca làm việc"
-        description="Điều phối cầu nâng, đội ngũ kỹ thuật viên và ca trực của xưởng dịch vụ."
         actions={
           <>
             <Button
@@ -818,7 +817,11 @@ function ReadyScheduling({ policy }: { policy: UiPolicy }) {
         )}
 
         {current.isLoading ? (
-          <Loading label="Đang tải dữ liệu…" />
+          <TableSkeleton
+            columns={activeTab === 'bays' ? bayColumns.length : shiftColumns.length}
+            rows={6}
+            label="Đang tải dữ liệu xưởng…"
+          />
         ) : current.isError ? (
           <QueryError error={current.error} retry={() => current.refetch()} />
         ) : activeTab === 'dispatch' ? (
@@ -838,6 +841,8 @@ function ReadyScheduling({ policy }: { policy: UiPolicy }) {
               columns={bayColumns}
               data={pageRows(bays)}
               busy={baysQuery.isFetching}
+              emptyTitle="Chưa có khoang sửa chữa nào"
+              emptyDescription="Thêm khoang sửa chữa để phân bổ xe và điều phối kỹ thuật viên."
             />
             <Pagination
               page={page}
@@ -887,11 +892,13 @@ function ReadyScheduling({ policy }: { policy: UiPolicy }) {
                 columns={shiftColumns}
                 data={pageRows(shifts)}
                 busy={shiftsQuery.isFetching}
-                emptyTitle={shiftKeyword.trim() ? 'Không có ca nào khớp với từ khóa' : undefined}
+                emptyTitle={
+                  shiftKeyword.trim() ? 'Không có ca nào khớp với từ khóa' : 'Chưa có ca làm việc nào'
+                }
                 emptyDescription={
                   shiftKeyword.trim()
                     ? 'Thử gõ tên, mã nhân viên, loại ca hoặc khoang khác, hoặc xóa từ khóa.'
-                    : undefined
+                    : 'Phân ca hoặc đăng ký ca làm việc để điều phối kỹ thuật viên.'
                 }
               />
               <Pagination

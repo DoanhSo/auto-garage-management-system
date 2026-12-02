@@ -27,6 +27,7 @@ public class EstimateItemResponse {
     private BigDecimal unitCost;
     private BigDecimal discountAmount;
     private BigDecimal taxAmount;
+    private BigDecimal taxRate;
     private BigDecimal lineTotal;
     private ApprovalStatus approvalStatus;
     private Long approvedBy;

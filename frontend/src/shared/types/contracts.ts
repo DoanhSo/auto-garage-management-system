@@ -407,6 +407,7 @@ export interface UiPolicy {
   paginationMaxPage: number;
   reportMaxPeriodSeconds: number;
   garageTimeZone: string;
+  vatRatePercent: number;
 }
 export interface Notice {
   id: string;

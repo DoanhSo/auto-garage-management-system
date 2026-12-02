@@ -16,10 +16,10 @@ import { useToast } from '../../../app/providers/ToastProvider';
 import {
   Button,
   ConfirmDialog,
-  Loading,
   PageHeader,
   QueryError,
   StatusBadge,
+  TableSkeleton,
 } from '../../../shared/components/ui';
 import { DataTable } from '../../../shared/components/DataTable';
 import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
@@ -197,6 +197,7 @@ export function CustomersPage() {
       {
         id: 'credit',
         header: 'Hạn mức nợ',
+        meta: { align: 'right' },
         cell: ({ row }) => (
           <div className="credit-cell">
             <strong className="credit-amount">{formatVnd(row.original.creditLimit)}</strong>
@@ -274,9 +275,7 @@ export function CustomersPage() {
   return (
     <>
       <PageHeader
-        eyebrow="QUẢN LÝ KHÁCH HÀNG"
         title="Quản lý khách hàng"
-        description="Tra cứu hồ sơ liên hệ, phân loại khách hàng cá nhân / doanh nghiệp và chính sách hạn mức nợ dịch vụ."
         actions={
           <Button ref={createTrigger} variant="primary" onClick={handleOpenCreate}>
             <Plus size={16} aria-hidden />
@@ -311,7 +310,13 @@ export function CustomersPage() {
           }}
         />
 
-        {isLoading && <Loading label="Đang tải danh sách khách hàng…" />}
+        {isLoading && (
+          <TableSkeleton
+            columns={columns.length}
+            rows={6}
+            label="Đang tải danh sách khách hàng…"
+          />
+        )}
 
         {isError && <QueryError error={error} retry={() => refetch()} />}
 
@@ -332,6 +337,8 @@ export function CustomersPage() {
               data={filteredCustomers}
               columns={columns}
               caption="Danh sách khách hàng"
+              emptyTitle="Chưa có khách hàng phù hợp"
+              emptyDescription="Thử xóa bộ lọc hoặc bấm Thêm khách hàng để tạo hồ sơ mới."
             />
           ))}
       </section>

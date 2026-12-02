@@ -27,6 +27,7 @@ public interface InvoiceMapper {
     @Mapping(target = "subtotal", source = "subtotal")
     @Mapping(target = "discountAmount", source = "discountAmount")
     @Mapping(target = "taxAmount", source = "taxAmount")
+    @Mapping(target = "taxRate", source = "taxRate")
     @Mapping(target = "totalAmount", source = "totalAmount")
     @Mapping(target = "issuedBy", source = "issuedBy")
     @Mapping(target = "issuedAt", source = "issuedAt")

@@ -13,7 +13,7 @@ export interface MetricItem {
 export function MetricGrid({ items, label }: { items: MetricItem[]; label: string }) {
   return (
     <section
-      className="metric-grid snapshot-metrics metric-row"
+      className="metric-grid metric-strip snapshot-metrics metric-row"
       style={{ ["--metric-cols" as string]: items.length }}
       aria-label={label}
     >

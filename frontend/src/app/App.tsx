@@ -9,6 +9,7 @@ import {
   useRouteError,
 } from 'react-router-dom';
 import { AuthProvider, useAuth } from './providers/AuthProvider';
+import { ThemeProvider } from './providers/ThemeProvider';
 import { ToastProvider } from './providers/ToastProvider';
 import { AppShell } from './layouts/AppShell';
 import { Button, Loading } from '../shared/components/ui';
@@ -337,18 +338,20 @@ const client = new QueryClient({
 export default function App() {
   return (
     <ErrorBoundary>
-      <QueryClientProvider client={client}>
-        <AuthProvider>
-          <ToastProvider>
-            <a className="skip-link" href="#main-content">
-              Đến nội dung chính
-            </a>
-            <Suspense fallback={<Loading label="Đang mở không gian làm việc…" />}>
-              <RouterProvider router={router} />
-            </Suspense>
-          </ToastProvider>
-        </AuthProvider>
-      </QueryClientProvider>
+      <ThemeProvider>
+        <QueryClientProvider client={client}>
+          <AuthProvider>
+            <ToastProvider>
+              <a className="skip-link" href="#main-content">
+                Đến nội dung chính
+              </a>
+              <Suspense fallback={<Loading label="Đang mở không gian làm việc…" />}>
+                <RouterProvider router={router} />
+              </Suspense>
+            </ToastProvider>
+          </AuthProvider>
+        </QueryClientProvider>
+      </ThemeProvider>
     </ErrorBoundary>
   );
 }

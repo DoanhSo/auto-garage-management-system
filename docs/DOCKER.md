@@ -15,7 +15,7 @@ Keycloak, tai khoan quan tri va du lieu mau. Khi dich vu healthy, trinh duyet tu
 May nhan chi can Docker Desktop va PowerShell, khong can Java, Maven, Node.js hay
 tai source/dependency. Images danh cho Linux amd64.
 
-Giao dien uu tien `http://localhost:3000`; neu cong dang dung se chon 3001, 3002...
+Giao dien uu tien `http://localhost:5173`; neu cong dang dung se chon 5174, 5175... Khong chay dong thoi voi `npm run dev` (Vite dev cung dung cong 5173).
 URL chinh xac va thong tin dang nhap nam trong **`.docker-local/credentials.txt`**.
 Ten dang nhap gara: **`garage.admin`**; mat khau tao rieng cho tung may, khong co
 mat khau dung chung trong bundle. Keycloak Admin va Swagger cung duoc ghi o do.
@@ -48,7 +48,7 @@ docker compose --env-file .docker-local/.env stop
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start-docker.ps1
 ```
 
-## Cap nhat stack source dang chay tai cong 3000
+## Cap nhat stack source dang chay tai cong 5173
 
 Stack source dung `.env` o thu muc goc; launcher bundle dung `.docker-local/.env`.
 Day la hai project Docker rieng. Khong dung credential cua stack demo de dang nhap
@@ -65,7 +65,7 @@ docker compose --env-file .env images
 Kiem tra frontend/backend deu dung tag `2026.10.27.4`. Thao tac cap nhat giu volume,
 tai khoan va mat khau cu. Voi realm da co, `keycloak-setup` van cap nhat redirect
 URI, web origin, user profile va token mapper khi khong tao admin tu dong.
-Sau cap nhat, mo `http://localhost:3000/login` va Ctrl+F5 de nap giao dien moi.
+Sau cap nhat, mo `http://localhost:5173/login` va Ctrl+F5 de nap giao dien moi.
 
 ### Tag source build (checkout hien tai)
 

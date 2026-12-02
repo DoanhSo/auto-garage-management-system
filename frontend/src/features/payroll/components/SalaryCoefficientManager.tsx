@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '../../../shared/components/DataTable';
-import { Badge, Button, Loading, QueryError } from '../../../shared/components/ui';
+import { Badge, Button, QueryError, TableSkeleton } from '../../../shared/components/ui';
 import { formatDate, money } from '../../../shared/utils/format';
 import { useSchedulingEmployeesQuery } from '../../scheduling/hooks/useScheduling';
 import { SKILL_LABELS, parseSkills, type Employee } from '../../scheduling/types/scheduling';
@@ -48,6 +48,7 @@ export function SalaryCoefficientManager() {
     {
       id: 'coefficient',
       header: 'Hệ số lương',
+      meta: { align: 'right' },
       cell: ({ row }) => (
         <Badge variant="primary">{Number(row.original.salaryCoefficient ?? 1).toFixed(2)}x</Badge>
       ),
@@ -55,11 +56,13 @@ export function SalaryCoefficientManager() {
     {
       id: 'rate',
       header: 'Đơn giá giờ',
+      meta: { align: 'right' },
       cell: ({ row }) => <span className="tabular">{money(rateOf(row.original))}/giờ</span>,
     },
     {
       id: 'overtime',
       header: 'Giờ tăng ca',
+      meta: { align: 'right' },
       cell: ({ row }) => {
         const multiplier = Number(row.original.overtimeMultiplier ?? DEFAULT_OVERTIME_MULTIPLIER);
         return (
@@ -72,6 +75,7 @@ export function SalaryCoefficientManager() {
     {
       id: 'shift',
       header: `1 ca chuẩn (${STANDARD_SHIFT_HOURS}h)`,
+      meta: { align: 'right' },
       cell: ({ row }) => (
         <strong className="tabular">{money(rateOf(row.original) * STANDARD_SHIFT_HOURS)}</strong>
       ),
@@ -101,7 +105,9 @@ export function SalaryCoefficientManager() {
           Đơn giá giờ là mức áp vào giờ công khi tính lương; hệ số dùng để gợi ý đơn giá.
         </span>
       </div>
-      {employeesQuery.isLoading && <Loading />}
+      {employeesQuery.isLoading && (
+        <TableSkeleton columns={columns.length} rows={6} label="Đang tải hệ số lương…" />
+      )}
       {employeesQuery.isError && (
         <QueryError error={employeesQuery.error} retry={() => void employeesQuery.refetch()} />
       )}

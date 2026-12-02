@@ -137,7 +137,7 @@ export function PageHeader({
 }: {
   eyebrow?: string;
   title: string;
-  description: string;
+  description?: string;
   actions?: ReactNode;
 }) {
   return (
@@ -145,7 +145,7 @@ export function PageHeader({
       <div>
         {eyebrow && <p className="eyebrow">{eyebrow}</p>}
         <h1>{title}</h1>
-        <p className="description">{description}</p>
+        {description && <p className="description">{description}</p>}
       </div>
       {actions && <div className="page-actions">{actions}</div>}
     </div>
@@ -156,6 +156,37 @@ export function Loading({ label = 'Đang tải dữ liệu…' }: { label?: stri
     <div className="loading-state" role="status">
       <LoaderCircle className="spin" size={20} />
       <span>{label}</span>
+    </div>
+  );
+}
+export function TableSkeleton({
+  columns = 5,
+  rows = 6,
+  label = 'Đang tải dữ liệu…',
+}: {
+  columns?: number;
+  rows?: number;
+  label?: string;
+}) {
+  return (
+    <div
+      className="table-skeleton"
+      role="status"
+      aria-label={label}
+      style={{ ['--skeleton-cols' as string]: columns }}
+    >
+      <div className="table-skeleton-row is-head" aria-hidden="true">
+        {Array.from({ length: columns }, (_, c) => (
+          <span key={c} className="table-skeleton-cell" />
+        ))}
+      </div>
+      {Array.from({ length: rows }, (_, r) => (
+        <div key={r} className="table-skeleton-row" aria-hidden="true">
+          {Array.from({ length: columns }, (_, c) => (
+            <span key={c} className="table-skeleton-cell" />
+          ))}
+        </div>
+      ))}
     </div>
   );
 }

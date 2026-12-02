@@ -21,10 +21,10 @@ import type { ColumnDef } from '@tanstack/react-table';
 import {
   Badge,
   Button,
-  Loading,
   Modal,
   PageHeader,
   QueryError,
+  TableSkeleton,
 } from '../../../shared/components/ui';
 import { useAuth } from '../../../app/providers/AuthProvider';
 import { DataTable } from '../../../shared/components/DataTable';
@@ -189,7 +189,7 @@ export function DebtLedgerPage() {
         header: 'Khách hàng',
         cell: ({ row }) => (
           <div className="account-cell">
-            <span className="avatar" style={{ background: '#edf3ff', color: '#245bdb' }}>
+            <span className="avatar bg-primary-soft text-primary">
               <Users size={16} />
             </span>
             <div>
@@ -208,7 +208,7 @@ export function DebtLedgerPage() {
           <div className="account-cell">
             <div>
               <strong>{row.original.invoiceCount} hóa đơn nợ</strong>
-              <span style={row.original.overdueCount > 0 ? { color: '#b42335' } : undefined}>
+              <span className={row.original.overdueCount > 0 ? 'text-danger' : undefined}>
                 {row.original.overdueCount > 0
                   ? `Quá hạn ${row.original.overdueCount} HĐ`
                   : row.original.nearestDueDate
@@ -222,21 +222,21 @@ export function DebtLedgerPage() {
       {
         accessorKey: 'totalInvoiced',
         header: 'Tổng phát sinh',
+        meta: { align: 'right' },
         cell: ({ row }) => <strong>{money(row.original.totalInvoiced)}</strong>,
       },
       {
         accessorKey: 'totalPaid',
         header: 'Đã thanh toán',
+        meta: { align: 'right' },
         cell: ({ row }) => {
           const invoiced = Number(row.original.totalInvoiced || 0);
           const pct =
             invoiced > 0 ? Math.round((Number(row.original.totalPaid) / invoiced) * 100) : 0;
           return (
-            <div className="account-cell">
-              <div>
-                <strong style={{ color: '#059669' }}>{money(row.original.totalPaid)}</strong>
-                <span>{pct}% tổng phát sinh</span>
-              </div>
+            <div className="two-lines">
+              <strong className="text-success">{money(row.original.totalPaid)}</strong>
+              <span>{pct}% tổng phát sinh</span>
             </div>
           );
         },
@@ -244,9 +244,10 @@ export function DebtLedgerPage() {
       {
         accessorKey: 'balanceAmount',
         header: 'Dư nợ hiện tại',
+        meta: { align: 'right' },
         cell: ({ row }) => {
           const bal = Number(row.original.balanceAmount || 0);
-          return <strong style={{ color: bal > 0 ? '#b42335' : '#526278' }}>{money(bal)}</strong>;
+          return <strong className={bal > 0 ? 'text-danger' : 'text-muted'}>{money(bal)}</strong>;
         },
       },
       {
@@ -288,7 +289,7 @@ export function DebtLedgerPage() {
         header: 'Nhà cung cấp',
         cell: ({ row }) => (
           <div className="account-cell">
-            <span className="avatar" style={{ background: '#fff7ed', color: '#c2410c' }}>
+            <span className="avatar bg-warning-soft text-warning">
               <Building2 size={16} />
             </span>
             <div>
@@ -306,21 +307,22 @@ export function DebtLedgerPage() {
       {
         accessorKey: 'totalPurchased',
         header: 'Tổng hàng nhập',
+        meta: { align: 'right' },
         cell: ({ row }) => <strong>{money(row.original.totalPurchased)}</strong>,
       },
       {
         accessorKey: 'totalPaid',
         header: 'Gara đã trả',
-        cell: ({ row }) => (
-          <strong style={{ color: '#059669' }}>{money(row.original.totalPaid)}</strong>
-        ),
+        meta: { align: 'right' },
+        cell: ({ row }) => <strong className="text-success">{money(row.original.totalPaid)}</strong>,
       },
       {
         accessorKey: 'balanceAmount',
         header: 'Gara còn nợ',
+        meta: { align: 'right' },
         cell: ({ row }) => {
           const bal = Number(row.original.balanceAmount || 0);
-          return <strong style={{ color: bal > 0 ? '#b42335' : '#526278' }}>{money(bal)}</strong>;
+          return <strong className={bal > 0 ? 'text-danger' : 'text-muted'}>{money(bal)}</strong>;
         },
       },
       {
@@ -410,9 +412,7 @@ export function DebtLedgerPage() {
   return (
     <>
       <PageHeader
-        eyebrow="QUẢN LÝ TÀI CHÍNH & THANH TOÁN"
         title="Sổ nợ & Tín dụng"
-        description="Theo dõi hạn mức tín dụng khách hàng (phải thu) và công nợ nhà cung cấp phụ tùng (phải trả)."
         actions={
           <>
             <Button
@@ -597,7 +597,11 @@ export function DebtLedgerPage() {
         </div>
 
         {current.isLoading ? (
-          <Loading label="Đang tải dữ liệu sổ nợ & tín dụng…" />
+          <TableSkeleton
+            columns={activeTab === 'customer' ? customerColumns.length : supplierColumns.length}
+            rows={6}
+            label="Đang tải dữ liệu sổ nợ & tín dụng…"
+          />
         ) : current.isError ? (
           <QueryError error={current.error} retry={() => current.refetch()} />
         ) : activeTab === 'customer' ? (
@@ -651,9 +655,9 @@ export function DebtLedgerPage() {
                       <th>Hóa đơn</th>
                       <th>Phát hành</th>
                       <th>Hạn thanh toán</th>
-                      <th>Tổng tiền</th>
-                      <th>Đã thu</th>
-                      <th>Còn nợ</th>
+                      <th className="num-col">Tổng tiền</th>
+                      <th className="num-col">Đã thu</th>
+                      <th className="num-col">Còn nợ</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -668,13 +672,13 @@ export function DebtLedgerPage() {
                             <strong>#{inv.invoiceCode}</strong>
                           </td>
                           <td>{formatDate(inv.issuedAt)}</td>
-                          <td style={overdue ? { color: '#b42335' } : undefined}>
+                          <td className={overdue ? 'text-danger' : undefined}>
                             {inv.dueDate ? formatDate(inv.dueDate) : '—'}
                             {overdue && ' (quá hạn)'}
                           </td>
-                          <td>{money(inv.totalAmount)}</td>
-                          <td>{money(inv.paidAmount)}</td>
-                          <td>
+                          <td className="num-col">{money(inv.totalAmount)}</td>
+                          <td className="num-col">{money(inv.paidAmount)}</td>
+                          <td className="num-col">
                             <strong>{money(inv.balanceAmount)}</strong>
                           </td>
                         </tr>

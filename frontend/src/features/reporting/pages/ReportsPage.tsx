@@ -18,11 +18,13 @@ import { useUiPolicy } from '../../../shared/config/policy';
 import {
   Badge,
   Button,
+  Empty,
   Field,
   FormError,
   Loading,
   PageHeader,
   QueryError,
+  TableSkeleton,
 } from '../../../shared/components/ui';
 import { DataTable, Pagination } from '../../../shared/components/DataTable';
 import { MetricGrid } from '../../../shared/components/MetricGrid';
@@ -255,16 +257,19 @@ function ReadyReports({ policy }: { policy: UiPolicy }) {
       {
         accessorKey: 'totalAmount',
         header: 'Tổng tiền',
+        meta: { align: 'right' },
         cell: ({ row }) => <span className="money">{money(row.original.totalAmount)}</span>,
       },
       {
         accessorKey: 'paidAmount',
         header: 'Đã thu',
+        meta: { align: 'right' },
         cell: ({ row }) => <span className="money muted">{money(row.original.paidAmount)}</span>,
       },
       {
         accessorKey: 'balanceAmount',
         header: 'Còn phải thu',
+        meta: { align: 'right' },
         cell: ({ row }) => <strong className="money">{money(row.original.balanceAmount)}</strong>,
       },
     ],
@@ -287,21 +292,25 @@ function ReadyReports({ policy }: { policy: UiPolicy }) {
       {
         accessorKey: 'paymentTermDays',
         header: 'Kỳ hạn nợ',
+        meta: { align: 'right' },
         cell: ({ row }) => `${row.original.paymentTermDays} ngày`,
       },
       {
         accessorKey: 'totalPurchased',
         header: 'Tổng giá trị nhập',
+        meta: { align: 'right' },
         cell: ({ row }) => <span className="money">{money(row.original.totalPurchased)}</span>,
       },
       {
         accessorKey: 'totalPaid',
         header: 'Đã thanh toán',
+        meta: { align: 'right' },
         cell: ({ row }) => <span className="money muted">{money(row.original.totalPaid)}</span>,
       },
       {
         accessorKey: 'balanceAmount',
         header: 'Còn phải trả',
+        meta: { align: 'right' },
         cell: ({ row }) => <strong className="money">{money(row.original.balanceAmount)}</strong>,
       },
     ],
@@ -353,6 +362,7 @@ function ReadyReports({ policy }: { policy: UiPolicy }) {
       {
         accessorKey: 'amount',
         header: 'Số tiền',
+        meta: { align: 'right' },
         cell: ({ row }) => <strong className="money">{money(row.original.amount)}</strong>,
       },
     ],
@@ -368,17 +378,19 @@ function ReadyReports({ policy }: { policy: UiPolicy }) {
       },
       { accessorKey: 'partName', header: 'Tên phụ tùng' },
       { accessorKey: 'unit', header: 'ĐVT' },
-      { accessorKey: 'stockQuantity', header: 'Tồn kho' },
-      { accessorKey: 'reservedQuantity', header: 'Đang giữ chỗ' },
-      { accessorKey: 'availableQuantity', header: 'Khả dụng' },
+      { accessorKey: 'stockQuantity', header: 'Tồn kho', meta: { align: 'right' } },
+      { accessorKey: 'reservedQuantity', header: 'Đang giữ chỗ', meta: { align: 'right' } },
+      { accessorKey: 'availableQuantity', header: 'Khả dụng', meta: { align: 'right' } },
       {
         accessorKey: 'purchasePrice',
         header: 'Đơn giá nhập',
+        meta: { align: 'right' },
         cell: ({ row }) => <span className="money">{money(row.original.purchasePrice)}</span>,
       },
       {
         accessorKey: 'stockValue',
         header: 'Giá trị tồn',
+        meta: { align: 'right' },
         cell: ({ row }) => <strong className="money">{money(row.original.stockValue)}</strong>,
       },
       {
@@ -579,9 +591,7 @@ function ReadyReports({ policy }: { policy: UiPolicy }) {
   return (
     <>
       <PageHeader
-        eyebrow="TỔNG QUAN VẬN HÀNH"
         title="Báo cáo"
-        description="Theo dõi kết quả trong kỳ, số dư hiện tại và xuất báo cáo CSV cho kế toán."
         actions={
           <>
             <Button variant="primary" disabled={!applied || !d} onClick={exportFull}>
@@ -677,7 +687,7 @@ function ReadyReports({ policy }: { policy: UiPolicy }) {
           Chính sách hiện tại không cho phép khoảng ngày đã chọn. Hãy chọn lại kỳ báo cáo.
         </div>
       ) : dashboard.isPending ? (
-        <Loading />
+        <TableSkeleton columns={4} rows={4} label="Đang tải số liệu báo cáo…" />
       ) : dashboard.error ? (
         <QueryError
           error={dashboard.error}
@@ -811,7 +821,7 @@ function ReadyReports({ policy }: { policy: UiPolicy }) {
           ))}
         </div>
         {tabQuery.isPending ? (
-          <Loading />
+          <TableSkeleton columns={6} rows={6} label="Đang tải bảng báo cáo…" />
         ) : tabQuery.error ? (
           <QueryError
             error={tabQuery.error}
@@ -820,7 +830,10 @@ function ReadyReports({ policy }: { policy: UiPolicy }) {
             }}
           />
         ) : tabRows.length === 0 ? (
-          <p className="empty-state">Không có dữ liệu cho bảng này.</p>
+          <Empty
+            title="Không có dữ liệu trong kỳ"
+            description="Thử chọn khoảng thời gian khác hoặc chuyển sang tab báo cáo khác."
+          />
         ) : (
           <>
             {tab === 'receivables' && (

@@ -50,6 +50,8 @@ export interface Invoice {
   subtotal: string;
   discountAmount: string;
   taxAmount: string;
+  /** VAT percent of the invoice; null for invoices issued before the single VAT rate. */
+  taxRate?: string | number | null;
   totalAmount: string;
   paidAmount?: string;
   balanceAmount?: string;
@@ -66,7 +68,6 @@ export interface Invoice {
 export interface InvoiceIssueInput {
   repairOrderId: string | number;
   discountAmount?: string | number;
-  taxAmount?: string | number;
   dueDate?: string;
   requestKey?: string;
 }
@@ -176,4 +177,15 @@ export interface SupplierDebtBalance {
   totalPurchased: string;
   totalPaid: string;
   balanceAmount: string;
+}
+
+/** VietQR transfer content; `payload` is the text drawn into the QR image. */
+export interface VietQr {
+  payload: string;
+  bankName: string;
+  bankBin: string;
+  accountNumber: string;
+  accountName: string | null;
+  amount: number | string;
+  description: string;
 }

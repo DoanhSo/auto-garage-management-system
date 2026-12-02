@@ -18,9 +18,9 @@ import { useToast } from '../../../app/providers/ToastProvider';
 import {
   Button,
   ConfirmDialog,
-  Loading,
   PageHeader,
   QueryError,
+  TableSkeleton,
 } from '../../../shared/components/ui';
 import { DataTable } from '../../../shared/components/DataTable';
 import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
@@ -89,6 +89,7 @@ export function BookingsPage() {
   const {
     data: allBookings = [],
     isLoading,
+    isFetching,
     isError,
     error,
     refetch,
@@ -274,11 +275,9 @@ export function BookingsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="TIẾP NHẬN & DỊCH VỤ"
         title="Lịch hẹn & Tiếp nhận xe"
-        description="Quản lý lịch hẹn dịch vụ, thực hiện quy trình tiếp nhận xe vào xưởng (Check-in) và lập biên bản kiểm tra tình trạng xe."
         actions={
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <>
             {canManage && (
               <Button
                 variant="secondary"
@@ -302,7 +301,7 @@ export function BookingsPage() {
               <Plus size={16} aria-hidden />
               Đặt lịch hẹn mới
             </Button>
-          </div>
+          </>
         }
       />
 
@@ -346,7 +345,11 @@ export function BookingsPage() {
         />
 
         {isLoading ? (
-          <Loading label="Đang tải danh sách lịch hẹn…" />
+          <TableSkeleton
+            columns={columns.length}
+            rows={6}
+            label="Đang tải danh sách lịch hẹn…"
+          />
         ) : isError ? (
           <QueryError error={error} retry={() => refetch()} />
         ) : view === 'timeline' ? (
@@ -397,6 +400,7 @@ export function BookingsPage() {
           <DataTable<Booking>
             columns={columns}
             data={bookings}
+            busy={isFetching}
             caption="Danh sách lịch hẹn & tiếp nhận"
             emptyTitle="Chưa có lịch hẹn nào"
             emptyDescription="Đặt lịch hẹn đầu tiên để xưởng giữ chỗ và chuẩn bị tiếp nhận xe."

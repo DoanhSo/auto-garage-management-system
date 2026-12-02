@@ -592,6 +592,18 @@ class SecurityIntegrationTests extends IntegrationTestSupport {
     }
 
     @Test
+    void onlyFrontDeskCanBuildVietQr() throws Exception {
+        for (String name : List.of("security_warehouse", "security_tech", "security_customer_a")) {
+            perform(
+                            get("/api/v1/billing/payments/vietqr")
+                                    .param("invoiceId", "1")
+                                    .param("amount", "1000")
+                                    .header("Authorization", "Bearer " + token(name)))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
     void actorParameterCannotImpersonateAnotherUser() throws Exception {
         String customer = token("security_customer_a");
         perform(

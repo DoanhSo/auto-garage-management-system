@@ -27,6 +27,8 @@ public class InvoiceIssueRequest {
 
     @DecimalMin(value = "0.0", inclusive = true, message = "Số tiền thuế không được âm")
     @Builder.Default
+    /** @deprecated Ignored: invoice tax is computed from the VAT rate of the approved estimate lines. */
+    @Deprecated
     private BigDecimal taxAmount = BigDecimal.ZERO;
 
     private LocalDate dueDate;

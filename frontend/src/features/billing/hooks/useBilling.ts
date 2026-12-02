@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
 import { billingApi } from '../api/billingApi';
 import type {
   InvoiceItemWarrantyInput,
@@ -147,6 +148,22 @@ export function useReceivePaymentMutation() {
 }
 
 /** Lấy mã giao dịch gợi ý mới (khi mở form hoặc bấm "Sinh lại"). */
+/** VietQR for the amount being collected; waits until the amount stops changing for a moment. */
+export function useVietQrQuery(
+  invoiceId: string | number | undefined,
+  amount: number,
+  enabled: boolean,
+) {
+  const debouncedAmount = useDebouncedValue(amount, 400);
+  return useQuery({
+    queryKey: ['vietqr', invoiceId, debouncedAmount],
+    queryFn: ({ signal }) => billingApi.getVietQr(invoiceId!, debouncedAmount, signal),
+    enabled: enabled && invoiceId != null && debouncedAmount > 0 && debouncedAmount === amount,
+    retry: false,
+    staleTime: 60000,
+  });
+}
+
 export function useSuggestPaymentCodeMutation() {
   return useMutation({
     mutationFn: (direction: PaymentDirection) => billingApi.suggestPaymentCode(direction),

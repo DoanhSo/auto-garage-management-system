@@ -21,10 +21,7 @@ export function HomeFooter() {
         <div>
           <strong>Hotline & Cứu hộ 24/7</strong>
           <p>
-            <a
-              href={`tel:${GARAGE_INFO.hotline.replace(/\s/g, '')}`}
-              style={{ color: '#ffffff', textDecoration: 'none', fontWeight: 600 }}
-            >
+            <a href={`tel:${GARAGE_INFO.hotline.replace(/\s/g, '')}`} className="home-footer-hotline">
               {GARAGE_INFO.hotline}
             </a>
           </p>

@@ -3,6 +3,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { useToast } from '../../../app/providers/ToastProvider';
 import { errorMessage } from '../../../shared/api/errors';
 import { money } from '../../../shared/utils/format';
+import { VatTotals } from './VatTotals';
 import {
   Badge,
   Button,
@@ -91,9 +92,8 @@ export function EstimateEditor({
     setItems((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const subtotal = items.reduce(
-    (sum, item) => sum + (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0),
-    0,
+  const lineAmounts = items.map(
+    (item) => (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0),
   );
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -308,10 +308,7 @@ export function EstimateEditor({
               </div>
             ))}
 
-            <div className="estimate-total">
-              <span>Tổng cộng dự toán</span>
-              <span>{money(subtotal)}</span>
-            </div>
+            <VatTotals lineAmounts={lineAmounts} totalLabel="Tổng cộng dự toán" />
           </div>
 
           <div className="form-actions account-editor-actions">

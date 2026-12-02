@@ -7,6 +7,7 @@ export const policy = {
   paginationMaxPage: 100000,
   reportMaxPeriodSeconds: 31622400,
   garageTimeZone: 'Asia/Bangkok',
+  vatRatePercent: 8,
 };
 export const admin = {
   id: 1,

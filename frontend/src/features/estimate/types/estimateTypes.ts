@@ -18,6 +18,8 @@ export interface EstimateItem {
   unitCost?: number | null;
   discountAmount?: number | null;
   taxAmount?: number | null;
+  /** VAT percent of the line; null for lines priced before the single VAT rate. */
+  taxRate?: number | null;
   lineTotal: number;
   approvalStatus: ApprovalStatus;
   approvedBy?: string | null;

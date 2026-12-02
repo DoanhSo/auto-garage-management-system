@@ -56,6 +56,9 @@ public interface BillingService extends BillingOperations {
     /** Next unused system transaction code for receipts (IN) or payouts (OUT) of today. */
     String suggestTransactionCode(PaymentDirection direction);
 
+    /** VietQR transfer content for collecting {@code amount} (whole dong, at most the balance) on an invoice. */
+    com.Group13_65CNTT.AutoGarage.billing.dto.response.VietQrResponse buildVietQr(Long invoiceId, java.math.BigDecimal amount);
+
     Page<PaymentResponse> searchPayments(
             PaymentDirection direction,
             Long invoiceId,

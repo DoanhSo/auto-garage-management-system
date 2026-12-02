@@ -28,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -74,6 +75,10 @@ class EstimateServiceTest {
     private com.Group13_65CNTT.AutoGarage.common.security.CustomerScope customerScope;
     @Mock
     private com.Group13_65CNTT.AutoGarage.identity.service.ObjectAccessService objectAccess;
+
+    @Spy
+    private com.Group13_65CNTT.AutoGarage.common.config.BillingProperties billingProperties =
+            new com.Group13_65CNTT.AutoGarage.common.config.BillingProperties();
 
     @InjectMocks
     private EstimateServiceImpl estimateService;
@@ -178,6 +183,42 @@ class EstimateServiceTest {
         assertThat(mockOrder.getStatus()).isEqualTo(RepairOrderStatus.WAITING_APPROVAL);
         assertThat(olderSent.getStatus()).isEqualTo(EstimateStatus.CANCELLED);
         verify(repairOrderRepository).save(mockOrder);
+    }
+
+    @Test
+    @DisplayName("Thuế dòng báo giá tính theo VAT cấu hình (8%), bỏ qua số thuế client gửi lên")
+    void createEstimate_TaxFromConfiguredVatRate() {
+        EstimateItemCreateRequest svcItem = EstimateItemCreateRequest.builder()
+                .itemType(ItemType.SERVICE).serviceId(10L).quantity(new BigDecimal("1.000"))
+                .unitPrice(new BigDecimal("1000000")).taxAmount(new BigDecimal("999")).build();
+        EstimateItemCreateRequest partItem = EstimateItemCreateRequest.builder()
+                .itemType(ItemType.PART).partId(20L).quantity(new BigDecimal("2.000"))
+                .unitPrice(new BigDecimal("150000")).discountAmount(new BigDecimal("50000")).build();
+        EstimateCreateRequest request = EstimateCreateRequest.builder()
+                .repairOrderId(100L).estimateKind(EstimateKind.INITIAL).items(List.of(svcItem, partItem)).build();
+
+        when(repairOrderRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(mockOrder));
+        when(estimateRepository.findByRepairOrderIdAndStatusIn(eq(100L), anyCollection())).thenReturn(List.of());
+        when(estimateRepository.findTopByRepairOrderIdOrderByVersionNoDesc(100L)).thenReturn(Optional.empty());
+        when(serviceRepository.findById(10L)).thenReturn(Optional.of(mockService));
+        when(partRepository.findById(20L)).thenReturn(Optional.of(mockPart));
+        EstimateItem item1 = EstimateItem.builder().itemType(ItemType.SERVICE).quantity(new BigDecimal("1.000")).build();
+        EstimateItem item2 = EstimateItem.builder().itemType(ItemType.PART).quantity(new BigDecimal("2.000")).build();
+        when(estimateItemMapper.toEntity(svcItem)).thenReturn(item1);
+        when(estimateItemMapper.toEntity(partItem)).thenReturn(item2);
+        org.mockito.ArgumentCaptor<Estimate> saved = org.mockito.ArgumentCaptor.forClass(Estimate.class);
+        when(estimateRepository.save(saved.capture())).thenReturn(mockEstimate);
+        when(estimateItemRepository.saveAll(anyList())).thenReturn(List.of(item1, item2));
+        when(estimateMapper.toResponseWithItems(eq(mockEstimate), anyList())).thenReturn(EstimateResponse.builder().id(1L).build());
+
+        estimateService.createEstimate(1L, request);
+
+        assertThat(item1.getTaxAmount()).isEqualByComparingTo("80000");
+        assertThat(item2.getTaxAmount()).isEqualByComparingTo("20000");
+        assertThat(item1.getTaxRate()).isEqualByComparingTo("8");
+        assertThat(item2.getLineTotal()).isEqualByComparingTo("270000");
+        assertThat(saved.getValue().getTaxAmount()).isEqualByComparingTo("100000");
+        assertThat(saved.getValue().getTotalAmount()).isEqualByComparingTo("1350000");
     }
 
     @Test

@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -70,6 +71,10 @@ class EstimateApprovalServiceTest {
     private com.Group13_65CNTT.AutoGarage.common.security.CustomerScope customerScope;
     @Mock
     private com.Group13_65CNTT.AutoGarage.identity.service.ObjectAccessService objectAccess;
+
+    @Spy
+    private com.Group13_65CNTT.AutoGarage.common.config.BillingProperties billingProperties =
+            new com.Group13_65CNTT.AutoGarage.common.config.BillingProperties();
 
     @InjectMocks
     private EstimateServiceImpl estimateService;

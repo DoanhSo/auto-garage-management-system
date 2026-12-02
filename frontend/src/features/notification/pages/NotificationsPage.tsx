@@ -12,6 +12,7 @@ import {
   PageHeader,
   QueryError,
   Sheet,
+  TableSkeleton,
 } from '../../../shared/components/ui';
 import { Pagination } from '../../../shared/components/DataTable';
 import { useTableSearchParams } from '../../../shared/hooks/useTableSearchParams';
@@ -145,7 +146,6 @@ function ReadyInbox({ policy }: { policy: UiPolicy }) {
     <div className="notification-page">
       <PageHeader
         title="Thông báo"
-        description="Theo dõi tiến độ xe, nhắc bảo dưỡng định kỳ và thông báo từ ban quản trị gara."
         actions={
           <>
             <Button
@@ -214,7 +214,7 @@ function ReadyInbox({ policy }: { policy: UiPolicy }) {
           <span className="notification-total">{query.data?.totalElements ?? '—'} thông báo</span>
         </div>
         {query.isPending ? (
-          <Loading />
+          <TableSkeleton columns={4} rows={6} label="Đang tải danh sách thông báo…" />
         ) : query.error ? (
           <QueryError
             error={query.error}

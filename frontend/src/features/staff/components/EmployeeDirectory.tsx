@@ -4,7 +4,7 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { useToast } from '../../../app/providers/ToastProvider';
 import { errorMessage } from '../../../shared/api/errors';
 import { DataTable } from '../../../shared/components/DataTable';
-import { Badge, Button, Loading, QueryError } from '../../../shared/components/ui';
+import { Badge, Button, QueryError, TableSkeleton } from '../../../shared/components/ui';
 import { formatDate, money } from '../../../shared/utils/format';
 import { AccountStatusBadge } from '../../../shared/components/AccountStatusBadge';
 import { EmployeeEditor } from '../../scheduling/components/EmployeeEditor';
@@ -183,6 +183,7 @@ export function EmployeeDirectory({ canCreate }: { canCreate: boolean }) {
     {
       id: 'rate',
       header: 'Đơn giá & Hệ số',
+      meta: { align: 'right' },
       cell: ({ row }) => (
         <span className="tabular">
           {row.original.hourlyCost != null ? `${money(row.original.hourlyCost)}/h` : '—'} · Hệ số{' '}
@@ -253,7 +254,9 @@ export function EmployeeDirectory({ canCreate }: { canCreate: boolean }) {
           </Button>
         )}
       </div>
-      {employeesQuery.isLoading && <Loading />}
+      {employeesQuery.isLoading && (
+        <TableSkeleton columns={columns.length} rows={6} label="Đang tải hồ sơ nhân viên…" />
+      )}
       {employeesQuery.isError && (
         <QueryError error={employeesQuery.error} retry={() => void employeesQuery.refetch()} />
       )}

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { MapPin, Phone, Wrench } from 'lucide-react';
+import { MapPin, Moon, Phone, Sun, Wrench } from 'lucide-react';
+import { useOptionalTheme } from '../../../app/providers/ThemeProvider';
 import '../auth.css';
 
 const HOTLINE = '0963 943 872';
@@ -17,6 +18,9 @@ export function AuthLayout({
   variant?: 'login' | 'register';
   children: ReactNode;
 }) {
+  const theme = useOptionalTheme();
+  const isDark = theme?.resolvedTheme === 'dark';
+
   return (
     <div className="auth-page">
       <header className="auth-header">
@@ -28,10 +32,21 @@ export function AuthLayout({
             AutoGarage
           </Link>
           <div className="auth-header-right">
-            <a href="tel:0963943872" className="auth-hotline">
+            <a href="tel:0963943872" className="auth-hotline" aria-label={`Hotline ${HOTLINE}`}>
               <Phone size={15} aria-hidden />
               <span>{HOTLINE}</span>
             </a>
+            {theme ? (
+              <button
+                type="button"
+                className="button button-ghost"
+                onClick={theme.toggleTheme}
+                aria-label={isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+                title={isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+              >
+                {isDark ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
+              </button>
+            ) : null}
             <Link to="/" className="button button-ghost">
               Trang chủ
             </Link>

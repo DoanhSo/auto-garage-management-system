@@ -59,6 +59,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.Group13_65CNTT.AutoGarage.common.util.TaxCalculator;
+import com.Group13_65CNTT.AutoGarage.common.config.BillingProperties;
+import com.Group13_65CNTT.AutoGarage.billing.dto.response.VietQrResponse;
+import com.Group13_65CNTT.AutoGarage.billing.util.VietQrPayload;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
@@ -91,6 +96,7 @@ public class BillingServiceImpl implements BillingService {
     private final CurrentUserProvider currentUser;
     private final Optional<RepairWorkflow> repairWorkflow;
     private final Optional<NotificationAudit> notificationAudit;
+    private final BillingProperties billingProperties;
 
     @Override
     @Transactional
@@ -169,17 +175,23 @@ public class BillingServiceImpl implements BillingService {
                 .dueDate(dueDate)
                 .status(InvoiceStatus.UNPAID)
                 .discountAmount(request.getDiscountAmount() != null ? request.getDiscountAmount() : BigDecimal.ZERO)
-                .taxAmount(request.getTaxAmount() != null ? request.getTaxAmount() : BigDecimal.ZERO)
+                .taxAmount(BigDecimal.ZERO)
                 .build();
 
         List<InvoiceItem> items = new ArrayList<>();
         int lineNo = 1;
-        BigDecimal subtotal = BigDecimal.ZERO;
+        // Lines from estimates priced with the single VAT rate are summed before tax; the invoice tax is then
+        // computed once on (subtotal - discount). Older lines (tax_rate NULL) keep their stored tax amounts.
+        BigDecimal legacyTotal = BigDecimal.ZERO;
+        BigDecimal preTaxTotal = BigDecimal.ZERO;
+        BigDecimal lineTaxTotal = BigDecimal.ZERO;
+        java.util.Set<BigDecimal> rates = new java.util.HashSet<>();
+        boolean legacyLines = false;
 
         // 1. Gather completed service tasks
         List<Map<String, Object>> serviceTasks = jdbcTemplate.queryForList(
                 "SELECT rt.id AS task_id, ei.item_name AS service_name, ei.unit, rt.quantity, rt.unit_price, ei.unit_cost, " +
-                "ei.discount_amount, ei.tax_amount, ei.warranty_days, ei.warranty_km, ei.warranty_terms " +
+                "ei.discount_amount, ei.tax_amount, ei.tax_rate, ei.warranty_days, ei.warranty_km, ei.warranty_terms " +
                 "FROM repair_tasks rt " +
                 "JOIN estimate_items ei ON rt.estimate_item_id = ei.id " +
                 "WHERE rt.repair_order_id = ? AND rt.status = 'COMPLETED' AND rt.task_type = 'REPAIR' AND ei.approval_status = 'APPROVED'",
@@ -190,11 +202,18 @@ public class BillingServiceImpl implements BillingService {
             BigDecimal cost = (BigDecimal) st.get("unit_cost");
             BigDecimal quantity = (BigDecimal) st.get("quantity");
             BigDecimal discount = (BigDecimal) st.getOrDefault("discount_amount", BigDecimal.ZERO);
-            BigDecimal tax = (BigDecimal) st.getOrDefault("tax_amount", BigDecimal.ZERO);
+            BigDecimal rate = (BigDecimal) st.get("tax_rate");
             if (price == null) price = BigDecimal.ZERO;
             if (cost == null) cost = BigDecimal.ZERO;
-            BigDecimal lineTotal = quantity.multiply(price).setScale(2, RoundingMode.HALF_UP).subtract(discount).add(tax);
-            subtotal = subtotal.add(lineTotal);
+            BigDecimal preTax = quantity.multiply(price).setScale(2, RoundingMode.HALF_UP).subtract(discount);
+            BigDecimal tax = rate != null
+                    ? TaxCalculator.tax(preTax, rate)
+                    : (BigDecimal) st.getOrDefault("tax_amount", BigDecimal.ZERO);
+            BigDecimal lineTotal = preTax.add(tax);
+            legacyTotal = legacyTotal.add(lineTotal);
+            preTaxTotal = preTaxTotal.add(preTax);
+            lineTaxTotal = lineTaxTotal.add(tax);
+            if (rate == null) legacyLines = true; else rates.add(rate.stripTrailingZeros());
 
             InvoiceItem item = InvoiceItem.builder()
                     .invoice(invoice)
@@ -219,7 +238,7 @@ public class BillingServiceImpl implements BillingService {
         // 2. Gather issued parts with quantity > 0
         List<Map<String, Object>> orderParts = jdbcTemplate.queryForList(
                 "SELECT rop.id AS rop_id, rop.quantity, rop.unit_price, rop.unit_cost, " +
-                "ei.item_name AS part_name, ei.unit, ei.quantity AS approved_quantity, ei.discount_amount, ei.tax_amount, " +
+                "ei.item_name AS part_name, ei.unit, ei.quantity AS approved_quantity, ei.discount_amount, ei.tax_amount, ei.tax_rate, " +
                 "ei.warranty_days, ei.warranty_km, ei.warranty_terms " +
                 "FROM repair_order_parts rop " +
                 "JOIN estimate_items ei ON rop.estimate_item_id = ei.id " +
@@ -232,9 +251,16 @@ public class BillingServiceImpl implements BillingService {
             BigDecimal cost = (BigDecimal) op.get("unit_cost");
             BigDecimal approvedQuantity = (BigDecimal) op.get("approved_quantity");
             BigDecimal discount = ((BigDecimal) op.get("discount_amount")).multiply(qty).divide(approvedQuantity, 2, RoundingMode.HALF_UP);
-            BigDecimal tax = ((BigDecimal) op.get("tax_amount")).multiply(qty).divide(approvedQuantity, 2, RoundingMode.HALF_UP);
-            BigDecimal lineTotal = qty.multiply(price).setScale(2, RoundingMode.HALF_UP).subtract(discount).add(tax);
-            subtotal = subtotal.add(lineTotal);
+            BigDecimal rate = (BigDecimal) op.get("tax_rate");
+            BigDecimal preTax = qty.multiply(price).setScale(2, RoundingMode.HALF_UP).subtract(discount);
+            BigDecimal tax = rate != null
+                    ? TaxCalculator.tax(preTax, rate)
+                    : ((BigDecimal) op.get("tax_amount")).multiply(qty).divide(approvedQuantity, 2, RoundingMode.HALF_UP);
+            BigDecimal lineTotal = preTax.add(tax);
+            legacyTotal = legacyTotal.add(lineTotal);
+            preTaxTotal = preTaxTotal.add(preTax);
+            lineTaxTotal = lineTaxTotal.add(tax);
+            if (rate == null) legacyLines = true; else rates.add(rate.stripTrailingZeros());
 
             InvoiceItem item = InvoiceItem.builder()
                     .invoice(invoice)
@@ -262,11 +288,22 @@ public class BillingServiceImpl implements BillingService {
                     "Phiếu không có hạng mục dịch vụ hoặc phụ tùng nào để tính tiền.");
         }
 
+        BigDecimal subtotal = legacyLines ? legacyTotal : preTaxTotal;
         if (invoice.getDiscountAmount().compareTo(subtotal) > 0) {
             throw new BusinessRuleException("Số tiền giảm giá không được lớn hơn tạm tính của hóa đơn.");
         }
 
-        BigDecimal total = subtotal.subtract(invoice.getDiscountAmount()).add(invoice.getTaxAmount());
+        BigDecimal taxAmount = BigDecimal.ZERO;
+        if (!legacyLines && rates.size() == 1) {
+            BigDecimal rate = rates.iterator().next();
+            invoice.setTaxRate(rate);
+            taxAmount = TaxCalculator.tax(subtotal.subtract(invoice.getDiscountAmount()), rate);
+        } else if (!legacyLines) {
+            taxAmount = lineTaxTotal; // lines priced at different VAT rates: keep each line's tax
+        }
+        invoice.setTaxAmount(taxAmount);
+
+        BigDecimal total = subtotal.subtract(invoice.getDiscountAmount()).add(taxAmount);
         invoice.setSubtotal(subtotal);
         invoice.setTotalAmount(total);
         invoice.setItems(items);
@@ -747,6 +784,55 @@ public class BillingServiceImpl implements BillingService {
             throw new ConflictException(ResponseCode.PAYMENT_BLOCKED,
                     "Mã tham chiếu " + reference + " đã được dùng cho giao dịch khác.");
         }
+    }
+
+    @Override
+    public VietQrResponse buildVietQr(Long invoiceId, BigDecimal amount) {
+        BillingProperties.VietQr account = billingProperties.getVietqr();
+        if (account.getAccountNumber() == null || account.getAccountNumber().isBlank()) {
+            throw new ConflictException(ResponseCode.PAYMENT_QR_NOT_CONFIGURED,
+                    "Chưa cấu hình tài khoản nhận tiền VietQR.");
+        }
+        Invoice invoice = invoiceRepository.findById(invoiceId)
+                .orElseThrow(() -> new BusinessException(ResponseCode.RESOURCE_NOT_FOUND));
+        if (invoice.getStatus() == InvoiceStatus.VOID) {
+            throw new ConflictException(ResponseCode.PAYMENT_BLOCKED, "Hóa đơn đã bị hủy, không thể thu tiền.");
+        }
+        if (invoice.getStatus() == InvoiceStatus.PAID) {
+            throw new ConflictException(ResponseCode.PAYMENT_BLOCKED, "Hóa đơn đã được thu đủ.");
+        }
+        if (amount == null || amount.signum() <= 0) {
+            throw new BusinessRuleException("Số tiền thu phải lớn hơn 0.");
+        }
+        if (amount.stripTrailingZeros().scale() > 0) {
+            throw new BusinessRuleException("Số tiền chuyển khoản phải là số đồng nguyên.");
+        }
+        BigDecimal balance = invoice.getTotalAmount()
+                .subtract(paymentRepository.calculatePaidAmountForInvoice(invoice.getId()));
+        if (amount.compareTo(balance) > 0) {
+            throw new ConflictException(ResponseCode.PAYMENT_BLOCKED,
+                    "Số tiền thu vượt số còn nợ (" + formatMoney(balance) + " đ).");
+        }
+
+        List<Map<String, Object>> owner = jdbcTemplate.queryForList(
+                "SELECT c.full_name, v.license_plate FROM repair_orders ro "
+                        + "JOIN customers c ON c.id = ro.customer_id JOIN vehicles v ON v.id = ro.vehicle_id "
+                        + "WHERE ro.id = ?",
+                invoice.getRepairOrderId());
+        String ownerName = owner.isEmpty() ? null : (String) owner.get(0).get("full_name");
+        String plate = owner.isEmpty() ? null : (String) owner.get(0).get("license_plate");
+        String description = VietQrPayload.description(invoice.getInvoiceCode(), plate, ownerName);
+        long wholeAmount = amount.longValueExact();
+
+        return VietQrResponse.builder()
+                .payload(VietQrPayload.build(account.getBankBin(), account.getAccountNumber(), wholeAmount, description))
+                .bankName(account.getBankName())
+                .bankBin(account.getBankBin())
+                .accountNumber(account.getAccountNumber())
+                .accountName(account.getAccountName())
+                .amount(BigDecimal.valueOf(wholeAmount))
+                .description(description)
+                .build();
     }
 
     private static String formatMoney(BigDecimal amount) {

@@ -90,6 +90,19 @@ public class PaymentController {
                 http.getRequestURI());
     }
 
+    @GetMapping(ApiPaths.PAYMENTS_VIETQR)
+    @PreAuthorize(SecurityConstants.HAS_ROLE_RECEPTION_OR_ADMIN)
+    @Operation(summary = "Nội dung mã VietQR để khách chuyển khoản đúng số tiền cho hóa đơn")
+    public ApiResponse<com.Group13_65CNTT.AutoGarage.billing.dto.response.VietQrResponse> vietQr(
+            @RequestParam Long invoiceId,
+            @RequestParam java.math.BigDecimal amount,
+            HttpServletRequest http) {
+        return ApiResponse.success(
+                ResponseCode.SUCCESS,
+                billingService.buildVietQr(invoiceId, amount),
+                http.getRequestURI());
+    }
+
     @GetMapping
     @PreAuthorize(SecurityConstants.HAS_ROLE_STAFF)
     @Operation(summary = "Tìm kiếm và phân trang lịch sử giao dịch thu/chi")

@@ -25,6 +25,8 @@ public interface EstimateItemMapper {
     @Mapping(target = "warrantyTerms", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "version", ignore = true)
+    @Mapping(target = "taxAmount", ignore = true)
+    @Mapping(target = "taxRate", ignore = true)
     EstimateItem toEntity(EstimateItemCreateRequest request);
 
     EstimateItemResponse toResponse(EstimateItem entity);
