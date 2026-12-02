@@ -4,6 +4,7 @@ import { useToast } from '../../../app/providers/ToastProvider';
 import { errorMessage } from '../../../shared/api/errors';
 import { Badge, Button, Field, FormError, Sheet } from '../../../shared/components/ui';
 import { money } from '../../../shared/utils/format';
+import { VatTotals } from '../../estimate/components/VatTotals';
 import { useCreateEstimateMutation } from '../../estimate/hooks/useEstimates';
 import { EstimateLinePicker } from '../../estimate/components/EstimateLinePicker';
 import type { EstimateItemCreate, ItemType } from '../../estimate/types/estimateTypes';
@@ -40,9 +41,8 @@ export function CreateEstimateModal({
   const updateItem = (index: number, patch: Partial<EstimateItemCreate>) =>
     setItems((prev) => prev.map((item, i) => (i === index ? { ...item, ...patch } : item)));
 
-  const totalAmount = items.reduce(
-    (sum, item) => sum + (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0),
-    0,
+  const lineAmounts = items.map(
+    (item) => (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0),
   );
 
   async function handleSubmit(e: React.FormEvent) {
@@ -188,10 +188,7 @@ export function CreateEstimateModal({
             </div>
           ))}
 
-          <div className="estimate-total">
-            <span>Tổng cộng dự kiến</span>
-            <span>{money(totalAmount)}</span>
-          </div>
+          <VatTotals lineAmounts={lineAmounts} totalLabel="Tổng cộng dự kiến" />
         </div>
 
         <div className="modal-form-actions">

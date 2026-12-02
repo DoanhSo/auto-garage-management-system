@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Configuration;
     PasswordProperties.class,
     PaginationProperties.class,
     ReportProperties.class,
+    BillingProperties.class,
     WorkshopProperties.class
 })
 public class PolicyConfiguration {}

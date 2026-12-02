@@ -14,11 +14,7 @@ export function StaffPage() {
 
   return (
     <div className="page">
-      <PageHeader
-        eyebrow="Nhân sự & lương"
-        title="Quản lý nhân viên"
-        description="Hồ sơ, chuyên môn, quyền QC và đơn giá lương của toàn bộ nhân viên xưởng."
-      />
+      <PageHeader title="Quản lý nhân viên" />
       <RelatedLinks
         links={[
           {

@@ -38,5 +38,7 @@ public class EstimateItemCreateRequest {
 
     @DecimalMin(value = "0.00", message = "Tiền thuế phải >= 0")
     @Builder.Default
+    /** @deprecated Ignored: tax is computed from the configured VAT rate. Kept so older clients are not rejected. */
+    @Deprecated
     private BigDecimal taxAmount = BigDecimal.ZERO;
 }

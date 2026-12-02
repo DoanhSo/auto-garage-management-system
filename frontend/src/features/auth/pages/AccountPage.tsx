@@ -24,11 +24,7 @@ export function AccountPage() {
   const keycloakAccountUrl = `${env.keycloakPublicOrigin.replace(/\/$/, '')}/account/`;
   return (
     <>
-      <PageHeader
-        eyebrow="KHÔNG GIAN CÁ NHÂN"
-        title="Tài khoản của tôi"
-        description="Quản lý thông tin hồ sơ cá nhân, bảo mật mật khẩu và các phiên đăng nhập trên hệ thống."
-      />
+      <PageHeader title="Tài khoản của tôi" />
       <div className="account-profile-banner panel">
         <span className="avatar avatar-lg">{initials(user.fullName)}</span>
         <div className="account-profile-info">

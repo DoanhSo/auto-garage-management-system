@@ -22,6 +22,7 @@ const policy = {
   paginationMaxPage: 1000,
   reportMaxPeriodSeconds: 31536000,
   garageTimeZone: 'Asia/Ho_Chi_Minh',
+  vatRatePercent: 8,
 };
 
 const bay = { id: 10, bayCode: 'BAY-01', bayName: 'Khoang 1', bayType: 'TWO_POST', isActive: true };

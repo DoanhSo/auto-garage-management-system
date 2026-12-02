@@ -24,15 +24,17 @@ import {
   Empty,
   Field,
   FormError,
-  Loading,
   Modal,
   PageHeader,
   QueryError,
+  TableSkeleton,
 } from '../../../shared/components/ui';
 import { DataTable } from '../../../shared/components/DataTable';
 import { MetricGrid } from '../../../shared/components/MetricGrid';
 import { formatDate, formatDateTime, money } from '../../../shared/utils/format';
 import { validatePaymentAmount } from '../utils/paymentAmount';
+import { useUiPolicy } from '../../../shared/config/policy';
+import { VietQrPanel } from '../components/VietQrPanel';
 import { useMediaQuery } from '../../../shared/hooks/useMediaQuery';
 import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
 import { errorMessage } from '../../../shared/api/errors';
@@ -67,9 +69,17 @@ function invoiceBalance(inv: Invoice): number {
   return Number(inv.balanceAmount != null ? inv.balanceAmount : (inv.totalAmount ?? 0));
 }
 
+/** "· VAT 8% +80.000 ₫" for invoices with one VAT rate; older invoices only show their tax amount. */
+function taxLabel(invoice: Invoice) {
+  if (invoice.taxRate != null) return ` · VAT ${Number(invoice.taxRate)}% +${money(invoice.taxAmount)}`;
+  return Number(invoice.taxAmount) > 0 ? ` · thuế +${money(invoice.taxAmount)}` : '';
+}
+
 export function InvoicesPage() {
   const compact = useMediaQuery('(max-width: 640px)');
   const notify = useToast();
+  const { data: policy } = useUiPolicy();
+  const vatRate = policy?.vatRatePercent;
   const { user } = useAuth();
   const isCustomer = user?.role === 'CUSTOMER';
   const canCollect = !!user && FRONT_DESK_ROLES.includes(user.role);
@@ -165,7 +175,6 @@ export function InvoicesPage() {
     const formData = new FormData(form);
     const input: InvoiceIssueInput = {
       repairOrderId: Number(formData.get('repairOrderId')),
-      taxAmount: Number(formData.get('taxAmount') || 0),
       discountAmount: Number(formData.get('discountAmount') || 0),
     };
 
@@ -274,20 +283,11 @@ export function InvoicesPage() {
         header: 'Hóa đơn',
         cell: ({ row }) => (
           <div className="account-cell">
-            <span
-              className="avatar"
-              style={{
-                background: '#edf3ff',
-                color: '#245bdb',
-                fontWeight: 700,
-              }}
-            >
+            <span className="avatar bg-primary-soft text-primary">
               <Receipt size={16} />
             </span>
             <div>
-              <strong style={{ color: '#172338', fontFamily: 'monospace' }}>
-                {row.original.invoiceCode}
-              </strong>
+              <strong className="code-cell">{row.original.invoiceCode}</strong>
               <div className="muted" style={{ fontSize: '12px' }}>
                 Phiếu sửa chữa: #{row.original.repairOrderId}
               </div>
@@ -303,12 +303,14 @@ export function InvoicesPage() {
           const veh = row.original.vehicleSnapshot;
           return (
             <div style={{ fontSize: '13px' }}>
-              <div style={{ fontWeight: 650, color: '#172338' }}>
+              <div style={{ fontWeight: 650 }}>
                 {cust?.fullName || 'Khách vãng lai'}
               </div>
               <div className="muted" style={{ fontSize: '12px' }}>
                 {veh?.plateNumber ? (
-                  <span style={{ fontWeight: 600, color: '#245bdb' }}>{veh.plateNumber}</span>
+                  <span className="text-primary" style={{ fontWeight: 600 }}>
+                    {veh.plateNumber}
+                  </span>
                 ) : null}
                 {veh?.make || veh?.model ? ` (${veh.make || ''} ${veh.model || ''})` : ''}
               </div>
@@ -319,6 +321,7 @@ export function InvoicesPage() {
       {
         id: 'amounts',
         header: 'Số tiền & Công nợ',
+        meta: { align: 'right' },
         cell: ({ row }) => {
           const inv = row.original;
           // A voided invoice is kept as a record but never counts as debt.
@@ -326,18 +329,20 @@ export function InvoicesPage() {
             inv.status === 'VOID' ? 0 : Number(inv.balanceAmount ?? inv.totalAmount ?? 0);
           return (
             <div style={{ fontSize: '13px' }}>
-              <div style={{ fontWeight: 700, color: '#172338' }}>
+              <div style={{ fontWeight: 700 }}>
                 {Number(inv.totalAmount).toLocaleString('vi-VN')} đ
               </div>
               <div style={{ fontSize: '11px', marginTop: '2px' }}>
                 {inv.status === 'VOID' ? (
                   <span className="muted">Không tính công nợ</span>
                 ) : balance > 0 ? (
-                  <span style={{ color: '#b42335', fontWeight: 600 }}>
+                  <span className="text-danger" style={{ fontWeight: 600 }}>
                     Còn nợ: {balance.toLocaleString('vi-VN')} đ
                   </span>
                 ) : (
-                  <span style={{ color: '#059669', fontWeight: 550 }}>Đã thu đủ 100%</span>
+                  <span className="text-success" style={{ fontWeight: 550 }}>
+                    Đã thu đủ 100%
+                  </span>
                 )}
               </div>
             </div>
@@ -385,9 +390,9 @@ export function InvoicesPage() {
               {canPay && (
                 <Button
                   variant="ghost"
+                  className="text-success"
                   aria-label={`Thu tiền hóa đơn ${inv.invoiceCode}`}
                   onClick={() => handleOpenPayment(inv)}
-                  style={{ color: '#059669' }}
                 >
                   <CreditCard size={16} />
                   <span>Thu tiền</span>
@@ -422,13 +427,7 @@ export function InvoicesPage() {
   return (
     <>
       <PageHeader
-        eyebrow="QUẢN LÝ TÀI CHÍNH & THANH TOÁN"
         title={isCustomer ? 'Hóa đơn của tôi' : 'Hóa đơn dịch vụ'}
-        description={
-          isCustomer
-            ? 'Xem hóa đơn dịch vụ sửa chữa và tình trạng thanh toán của bạn.'
-            : 'Xuất hóa đơn dịch vụ sửa chữa, theo dõi thanh toán và quản lý công nợ khách hàng.'
-        }
         actions={
           canCollect ? (
             <Button
@@ -564,7 +563,7 @@ export function InvoicesPage() {
 
         {/* Nội dung bảng */}
         {isLoading ? (
-          <Loading label="Đang tải danh sách hóa đơn…" />
+          <TableSkeleton columns={columns.length} rows={6} label="Đang tải danh sách hóa đơn…" />
         ) : isError ? (
           <QueryError error={error} retry={() => refetch()} />
         ) : compact ? (
@@ -588,7 +587,7 @@ export function InvoicesPage() {
                     border: '1px solid var(--border)',
                     borderRadius: '10px',
                     padding: '14px',
-                    background: 'white',
+                    background: 'var(--surface)',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '8px',
@@ -616,11 +615,11 @@ export function InvoicesPage() {
                       Tổng tiền: <strong>{Number(inv.totalAmount).toLocaleString('vi-VN')} đ</strong>
                     </span>
                     {Number(inv.balanceAmount) > 0 ? (
-                      <span style={{ color: '#b42335' }}>
+                      <span className="text-danger">
                         Nợ: <strong>{Number(inv.balanceAmount).toLocaleString('vi-VN')} đ</strong>
                       </span>
                     ) : (
-                      <span style={{ color: '#059669' }}>Đã thu đủ</span>
+                      <span className="text-success">Đã thu đủ</span>
                     )}
                   </div>
                   <div
@@ -629,7 +628,7 @@ export function InvoicesPage() {
                       justifyContent: 'space-between',
                       alignItems: 'center',
                       paddingTop: '8px',
-                      borderTop: '1px solid #f0f2f5',
+                      borderTop: '1px solid var(--border-light)',
                     }}
                   >
                     <span className="muted" style={{ fontSize: '11px' }}>
@@ -642,8 +641,8 @@ export function InvoicesPage() {
                       {canCollect && (inv.status === 'UNPAID' || inv.status === 'PARTIALLY_PAID') && (
                         <Button
                           variant="ghost"
+                          className="text-success"
                           onClick={() => handleOpenPayment(inv)}
-                          style={{ color: '#059669' }}
                         >
                           <CreditCard size={15} /> Thu
                         </Button>
@@ -778,19 +777,10 @@ export function InvoicesPage() {
             </div>
           ) : null}
 
-          <Field
-            label="Thuế bổ sung (đ)"
-            hint="Thuế của từng dòng báo giá đã nằm trong tạm tính. Chỉ nhập phần thuế cộng thêm, thường để 0."
-          >
-            <input
-              name="taxAmount"
-              type="number"
-              min="0"
-              step="1000"
-              defaultValue="0"
-              className="input"
-            />
-          </Field>
+          <p className="field-hint">
+            Thuế GTGT tự tính theo mức VAT của báo giá
+            {vatRate != null ? ` (hiện tại ${vatRate}%)` : ''}, trên số tiền sau chiết khấu.
+          </p>
 
           <Field label="Chiết khấu / Giảm giá (đ)">
             <input
@@ -887,6 +877,19 @@ export function InvoicesPage() {
                 Thu đủ số còn lại
               </Button>
             </div>
+
+            {(payMethod === 'VIETQR' || payMethod === 'BANK_TRANSFER') && (
+              <div className="full-width">
+                <VietQrPanel
+                  invoiceId={payingInvoice.id}
+                  invoiceCode={payingInvoice.invoiceCode}
+                  amount={payAmount}
+                  invalidReason={
+                    validatePaymentAmount(payAmount, invoiceBalance(payingInvoice)) ?? undefined
+                  }
+                />
+              </div>
+            )}
 
             <Field
               label="Mã giao dịch"
@@ -1008,12 +1011,10 @@ export function InvoicesPage() {
                 <dt>Tạm tính</dt>
                 <dd>
                   {money(viewingInvoice.subtotal)}
-                  {Number(viewingInvoice.taxAmount) > 0
-                    ? ` · thuế bổ sung +${money(viewingInvoice.taxAmount)}`
-                    : ''}
                   {Number(viewingInvoice.discountAmount) > 0
                     ? ` · giảm −${money(viewingInvoice.discountAmount)}`
                     : ''}
+                  {taxLabel(viewingInvoice)}
                 </dd>
               </div>
               <div className="detail-field">

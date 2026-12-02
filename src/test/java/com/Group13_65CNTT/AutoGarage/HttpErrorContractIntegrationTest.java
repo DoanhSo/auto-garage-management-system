@@ -84,7 +84,8 @@ class HttpErrorContractIntegrationTest extends IntegrationTestSupport {
                     .isEqualTo(Duration.ofDays(30).toSeconds());
             assertThat(policy.path("garageTimeZone").asString())
                     .isEqualTo(notificationProperties.getZone());
-            assertThat(policy.size()).isEqualTo(7);
+            assertThat(policy.path("vatRatePercent").asInt()).isEqualTo(8);
+            assertThat(policy.size()).isEqualTo(8);
             envelope(
                     exchange(client, "POST", "/api/v1/public/ui-policy", null, null, Map.of()),
                     401,

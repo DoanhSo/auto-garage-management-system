@@ -77,6 +77,10 @@ public class Invoice {
     @Column(name = "tax_amount", nullable = false, precision = 18, scale = 2)
     private BigDecimal taxAmount = BigDecimal.ZERO;
 
+    /** VAT percent used for this invoice; null for invoices without one single rate (older documents). */
+    @Column(name = "tax_rate", precision = 5, scale = 2)
+    private BigDecimal taxRate;
+
     @Builder.Default
     @Column(name = "total_amount", nullable = false, precision = 18, scale = 2)
     private BigDecimal totalAmount = BigDecimal.ZERO;

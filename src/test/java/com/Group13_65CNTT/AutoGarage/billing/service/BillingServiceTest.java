@@ -18,6 +18,8 @@ import com.Group13_65CNTT.AutoGarage.billing.service.impl.BillingServiceImpl;
 import com.Group13_65CNTT.AutoGarage.common.enums.ResponseCode;
 import com.Group13_65CNTT.AutoGarage.common.enums.Role;
 import com.Group13_65CNTT.AutoGarage.common.exception.BusinessException;
+import com.Group13_65CNTT.AutoGarage.shared.exception.BusinessRuleException;
+import com.Group13_65CNTT.AutoGarage.shared.exception.ConflictException;
 import com.Group13_65CNTT.AutoGarage.identity.entity.User;
 import com.Group13_65CNTT.AutoGarage.identity.repository.UserRepository;
 import com.Group13_65CNTT.AutoGarage.inventory.entity.DocumentStatus;
@@ -102,6 +104,14 @@ class BillingServiceTest {
     @Mock com.Group13_65CNTT.AutoGarage.common.security.CurrentUserProvider currentUser;
     @Spy Optional<RepairWorkflow> repairWorkflow = Optional.empty();
     @Spy Optional<NotificationAudit> notificationAudit = Optional.empty();
+    @Spy com.Group13_65CNTT.AutoGarage.common.config.BillingProperties billingProperties = vietQrConfigured();
+
+    private static com.Group13_65CNTT.AutoGarage.common.config.BillingProperties vietQrConfigured() {
+        var props = new com.Group13_65CNTT.AutoGarage.common.config.BillingProperties();
+        props.getVietqr().setAccountNumber("09639438720811");
+        props.getVietqr().setAccountName("NGUYEN QUOC DOANH");
+        return props;
+    }
 
     @InjectMocks BillingServiceImpl service;
 
@@ -205,6 +215,149 @@ class BillingServiceTest {
         assertThat(response).isNotNull();
         assertThat(response.getInvoiceCode()).isEqualTo("INV-TEST");
         verify(invoiceRepository).save(any(Invoice.class));
+    }
+
+    /** Order 200 ready to invoice: QC passed, no running timer, customer and vehicle present. */
+    private void stubReadyOrder(List<Map<String, Object>> tasks, List<Map<String, Object>> parts) {
+        when(invoiceRepository.existsByRepairOrderIdAndStatusNot(200L, InvoiceStatus.VOID)).thenReturn(false);
+        Map<String, Object> orderMap = new HashMap<>();
+        orderMap.put("id", 200L);
+        orderMap.put("customer_id", 100L);
+        orderMap.put("vehicle_id", 300L);
+        orderMap.put("latest_qc_check_id", 400L);
+        orderMap.put("status", "COMPLETED");
+        when(jdbcTemplate.queryForList(contains("FROM repair_orders"), eq(200L))).thenReturn(List.of(orderMap));
+        Map<String, Object> qcMap = new HashMap<>();
+        qcMap.put("check_type", "QC");
+        qcMap.put("result", "PASSED");
+        when(jdbcTemplate.queryForList(contains("FROM vehicle_checks"), eq(400L))).thenReturn(List.of(qcMap));
+        when(jdbcTemplate.queryForObject(contains("COUNT(*) FROM labor_sessions"), eq(Integer.class), eq(200L)))
+                .thenReturn(0);
+        Map<String, Object> custMap = new HashMap<>();
+        custMap.put("full_name", "Nguyen Van A");
+        when(jdbcTemplate.queryForMap(contains("FROM customers WHERE id = ?"), eq(100L))).thenReturn(custMap);
+        Map<String, Object> vehMap = new HashMap<>();
+        vehMap.put("plate_number", "30A-12345");
+        when(jdbcTemplate.queryForMap(contains("FROM vehicles WHERE id = ?"), eq(300L))).thenReturn(vehMap);
+        when(jdbcTemplate.queryForList(contains("FROM repair_tasks rt"), eq(200L))).thenReturn(tasks);
+        when(jdbcTemplate.queryForList(contains("FROM repair_order_parts rop"), eq(200L))).thenReturn(parts);
+        when(invoiceRepository.save(any(Invoice.class))).thenAnswer(inv -> inv.getArgument(0));
+        lenient().when(paymentRepository.calculatePaidAmountForInvoice(any())).thenReturn(BigDecimal.ZERO);
+        lenient().when(invoiceMapper.toResponse(any(Invoice.class))).thenReturn(InvoiceResponse.builder().build());
+    }
+
+    private static Map<String, Object> task(long id, String price, String discount, String tax, String rate) {
+        Map<String, Object> m = new HashMap<>();
+        m.put("task_id", id);
+        m.put("quantity", BigDecimal.ONE);
+        m.put("service_name", "Dịch vụ " + id);
+        m.put("unit_price", new BigDecimal(price));
+        m.put("unit_cost", BigDecimal.ZERO);
+        m.put("discount_amount", new BigDecimal(discount));
+        m.put("tax_amount", new BigDecimal(tax));
+        m.put("tax_rate", rate == null ? null : new BigDecimal(rate));
+        return m;
+    }
+
+    @Test
+    void issueInvoice_VatRateFromEstimate_TaxOnSubtotalAfterDiscount() {
+        stubReadyOrder(List.of(task(1, "1000000", "0", "80000", "8.00"), task(2, "300000", "50000", "20000", "8.00")),
+                List.of());
+        InvoiceIssueRequest req = InvoiceIssueRequest.builder().repairOrderId(200L)
+                .discountAmount(new BigDecimal("250000")).taxAmount(new BigDecimal("999999")).build();
+
+        service.issueInvoice(10L, req);
+
+        org.mockito.ArgumentCaptor<Invoice> saved = org.mockito.ArgumentCaptor.forClass(Invoice.class);
+        verify(invoiceRepository).save(saved.capture());
+        Invoice invoice = saved.getValue();
+        assertThat(invoice.getSubtotal()).isEqualByComparingTo("1250000");
+        assertThat(invoice.getTaxRate()).isEqualByComparingTo("8");
+        assertThat(invoice.getTaxAmount()).isEqualByComparingTo("80000"); // 8% of (1.250.000 - 250.000)
+        assertThat(invoice.getTotalAmount()).isEqualByComparingTo("1080000");
+        assertThat(invoice.getItems().get(1).getLineTotal()).isEqualByComparingTo("270000");
+    }
+
+    @Test
+    void issueInvoice_LegacyEstimateLines_KeepStoredTax() {
+        stubReadyOrder(List.of(task(1, "1000000", "0", "100000", null)), List.of());
+        InvoiceIssueRequest req = InvoiceIssueRequest.builder().repairOrderId(200L)
+                .discountAmount(BigDecimal.ZERO).taxAmount(new BigDecimal("50000")).build();
+
+        service.issueInvoice(10L, req);
+
+        org.mockito.ArgumentCaptor<Invoice> saved = org.mockito.ArgumentCaptor.forClass(Invoice.class);
+        verify(invoiceRepository).save(saved.capture());
+        Invoice invoice = saved.getValue();
+        assertThat(invoice.getTaxRate()).isNull();
+        assertThat(invoice.getTaxAmount()).isEqualByComparingTo("0");
+        assertThat(invoice.getSubtotal()).isEqualByComparingTo("1100000");
+        assertThat(invoice.getTotalAmount()).isEqualByComparingTo("1100000");
+    }
+
+    private Invoice unpaidInvoice(String total) {
+        Invoice invoice = Invoice.builder().id(21L).invoiceCode("INV-C70426E0").repairOrderId(200L)
+                .status(InvoiceStatus.UNPAID).totalAmount(new BigDecimal(total)).build();
+        when(invoiceRepository.findById(21L)).thenReturn(Optional.of(invoice));
+        return invoice;
+    }
+
+    @Test
+    void buildVietQr_EncodesAmountAccountAndNote() {
+        unpaidInvoice("1350000");
+        when(paymentRepository.calculatePaidAmountForInvoice(21L)).thenReturn(new BigDecimal("350000"));
+        Map<String, Object> owner = new HashMap<>();
+        owner.put("full_name", "Nguyễn Văn Đức");
+        owner.put("license_plate", "30K-123.45");
+        when(jdbcTemplate.queryForList(contains("JOIN customers c"), eq(200L))).thenReturn(List.of(owner));
+
+        var qr = service.buildVietQr(21L, new BigDecimal("1000000"));
+
+        assertThat(qr.getDescription()).isEqualTo("Thanh toan INVC70426E0 30K12345 NGUYEN VAN DUC");
+        assertThat(qr.getAmount()).isEqualByComparingTo("1000000");
+        assertThat(qr.getAccountName()).isEqualTo("NGUYEN QUOC DOANH");
+        assertThat(qr.getPayload())
+                .startsWith("000201010212")
+                .contains("0010A000000727", "0006970422", "011409639438720811", "0208QRIBFTTA")
+                .contains("5303704", "54071000000", "5802VN")
+                .contains("0846Thanh toan INVC70426E0 30K12345 NGUYEN VAN DUC");
+        String payload = qr.getPayload();
+        assertThat(payload.substring(payload.length() - 4))
+                .isEqualTo(com.Group13_65CNTT.AutoGarage.billing.util.VietQrPayload.crc16(payload.substring(0, payload.length() - 4)));
+    }
+
+    @Test
+    void buildVietQr_AmountAboveBalance_Blocked() {
+        unpaidInvoice("500000");
+        when(paymentRepository.calculatePaidAmountForInvoice(21L)).thenReturn(BigDecimal.ZERO);
+        assertThatThrownBy(() -> service.buildVietQr(21L, new BigDecimal("500001")))
+                .isInstanceOf(ConflictException.class)
+                .hasFieldOrPropertyWithValue("responseCode", ResponseCode.PAYMENT_BLOCKED);
+    }
+
+    @Test
+    void buildVietQr_FractionalOrZeroAmount_Rejected() {
+        unpaidInvoice("500000");
+        assertThatThrownBy(() -> service.buildVietQr(21L, new BigDecimal("1000.5")))
+                .isInstanceOf(BusinessRuleException.class);
+        assertThatThrownBy(() -> service.buildVietQr(21L, BigDecimal.ZERO))
+                .isInstanceOf(BusinessRuleException.class);
+    }
+
+    @Test
+    void buildVietQr_PaidInvoice_Blocked() {
+        Invoice invoice = unpaidInvoice("500000");
+        invoice.setStatus(InvoiceStatus.PAID);
+        assertThatThrownBy(() -> service.buildVietQr(21L, new BigDecimal("1000")))
+                .hasFieldOrPropertyWithValue("responseCode", ResponseCode.PAYMENT_BLOCKED);
+    }
+
+    @Test
+    void buildVietQr_AccountNotConfigured_Rejected() {
+        billingProperties.getVietqr().setAccountNumber("");
+        assertThatThrownBy(() -> service.buildVietQr(21L, new BigDecimal("1000")))
+                .hasFieldOrPropertyWithValue("responseCode", ResponseCode.PAYMENT_QR_NOT_CONFIGURED);
+        verifyNoInteractions(invoiceRepository);
     }
 
     @Test

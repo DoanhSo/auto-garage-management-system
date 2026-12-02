@@ -19,6 +19,7 @@ import type {
   PaymentDirection,
   CustomerSnapshot,
   VehicleSnapshot,
+  VietQr,
 } from '../types/billing';
 
 /** Snapshots are stored and returned as JSON text; empty values were written as the string "null". */
@@ -135,6 +136,9 @@ export const billingApi = {
       method: 'POST',
       body: data,
     }),
+
+  getVietQr: (invoiceId: string | number, amount: number, signal?: AbortSignal) =>
+    request<VietQr>('/billing/payments/vietqr' + queryString({ invoiceId, amount }), { signal }),
 
   suggestPaymentCode: (direction: PaymentDirection) =>
     request<string>('/billing/payments/suggest-code' + queryString({ direction })),

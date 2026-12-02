@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Menu, Phone, Wrench, X } from 'lucide-react';
+import { Menu, Moon, Phone, Sun, Wrench, X } from 'lucide-react';
 import { useAuth } from '../../../app/providers/AuthProvider';
+import { useOptionalTheme } from '../../../app/providers/ThemeProvider';
 import { homePathForRole } from '../../../app/access';
 import { useLogoutMutation } from '../../auth/hooks/useAuthQueries';
 import { Button } from '../../../shared/components/ui';
@@ -10,6 +11,8 @@ import { GARAGE_INFO, NAV_ANCHORS } from '../constants/homeData';
 export function HomeHeader() {
   const { user } = useAuth();
   const logout = useLogoutMutation();
+  const theme = useOptionalTheme();
+  const isDark = theme?.resolvedTheme === 'dark';
   const [open, setOpen] = useState(false);
 
   return (
@@ -37,6 +40,17 @@ export function HomeHeader() {
           <span>{GARAGE_INFO.hotline}</span>
         </a>
         <div className="home-actions">
+          {theme ? (
+            <button
+              type="button"
+              className="button button-ghost home-theme-toggle"
+              onClick={theme.toggleTheme}
+              aria-label={isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+              title={isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+            >
+              {isDark ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}
+            </button>
+          ) : null}
           {user ? (
             <>
               <span className="home-greeting">Xin chào, {user.fullName}</span>

@@ -10,7 +10,14 @@ import {
   Ban,
 } from 'lucide-react';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Badge, Button, PageHeader, Loading, QueryError } from '../../../shared/components/ui';
+import {
+  Badge,
+  Button,
+  Empty,
+  PageHeader,
+  QueryError,
+  TableSkeleton,
+} from '../../../shared/components/ui';
 import { DataTable } from '../../../shared/components/DataTable';
 import { MetricGrid } from '../../../shared/components/MetricGrid';
 import { formatDate, formatDateTime, formatPlate } from '../../../shared/utils/format';
@@ -386,9 +393,7 @@ export function WarrantiesPage() {
   return (
     <>
       <PageHeader
-        eyebrow="DỊCH VỤ & XƯỞNG"
         title="Sổ bảo hành & khiếu nại dịch vụ"
-        description="Xem toàn bộ sổ bảo hành hoặc tra cứu theo phương tiện, khách hàng; tiếp nhận và thẩm định hồ sơ khiếu nại."
         actions={
           <Button variant="secondary" onClick={refreshAll} pending={warrantiesQuery.isFetching}>
             <RefreshCw size={15} /> Làm mới
@@ -528,13 +533,18 @@ export function WarrantiesPage() {
 
         {activeTab === 'warranties' ? (
           warrantiesQuery.isLoading ? (
-            <Loading label="Đang tra cứu sổ bảo hành…" />
+            <TableSkeleton
+              columns={warrantyColumns.length}
+              rows={6}
+              label="Đang tra cứu sổ bảo hành…"
+            />
           ) : warrantiesQuery.isError ? (
             <QueryError error={warrantiesQuery.error} retry={() => warrantiesQuery.refetch()} />
           ) : warranties.length === 0 ? (
-            <p className="empty-state">
-              Không có sổ bảo hành phù hợp. Sổ được cấp tự động từ hóa đơn dịch vụ.
-            </p>
+            <Empty
+              title="Không có sổ bảo hành phù hợp"
+              description="Sổ bảo hành được cấp tự động từ hóa đơn dịch vụ khi bàn giao xe."
+            />
           ) : (
             <DataTable<Warranty>
               caption="Danh sách sổ bảo hành"
@@ -544,11 +554,18 @@ export function WarrantiesPage() {
             />
           )
         ) : claimsQuery.isLoading ? (
-          <Loading label="Đang tải danh sách khiếu nại…" />
+          <TableSkeleton
+            columns={claimColumns.length}
+            rows={6}
+            label="Đang tải danh sách khiếu nại…"
+          />
         ) : claimsQuery.isError ? (
           <QueryError error={claimsQuery.error} retry={refreshAll} />
         ) : claims.length === 0 ? (
-          <p className="empty-state">Chưa có hồ sơ khiếu nại nào.</p>
+          <Empty
+            title="Chưa có hồ sơ khiếu nại nào"
+            description="Chọn một sổ bảo hành còn hiệu lực để mở hồ sơ khiếu nại mới khi phát sinh."
+          />
         ) : (
           <DataTable<WarrantyClaim>
             caption="Danh sách khiếu nại bảo hành"

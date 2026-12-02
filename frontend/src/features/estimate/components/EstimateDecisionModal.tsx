@@ -225,7 +225,7 @@ export function EstimateDecisionModal({
         </div>
 
         <div className="estimate-total">
-          <span>Tổng dự toán được duyệt</span>
+          <span>Tổng dự toán được duyệt (gồm VAT)</span>
           <span>{money(approvedTotal)}</span>
         </div>
 

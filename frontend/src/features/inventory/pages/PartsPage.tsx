@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   Edit2,
@@ -19,11 +20,11 @@ import {
   Button,
   ConfirmDialog,
   Field,
-  Loading,
   Modal,
   PageHeader,
   StatusBadge,
   QueryError,
+  TableSkeleton,
 } from '../../../shared/components/ui';
 import { DataTable } from '../../../shared/components/DataTable';
 import { useMediaQuery } from '../../../shared/hooks/useMediaQuery';
@@ -57,15 +58,38 @@ export function PartsPage() {
   const { user } = useAuth();
   const canManage = !!user && WAREHOUSE_ROLES.includes(user.role);
   const isAdmin = user?.role === 'ADMIN';
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const [query, setQuery] = useState('');
+  const query = searchParams.get('q') ?? '';
   const debouncedQuery = useDebouncedValue(query);
-  const [supplierId, setSupplierId] = useState<string>('');
-  const [onlyLowStock, setOnlyLowStock] = useState(false);
+  const supplierId = searchParams.get('supplier') ?? '';
+  const onlyLowStock = searchParams.get('lowStock') === '1';
   const [active, setActive] = useState<boolean | undefined>(undefined);
-  const [sortField, setSortField] = useState('id');
-  const [sortDir, setSortDir] = useState('desc');
-  const [page, setPage] = useState(0);
+  const rawSort = searchParams.get('sort');
+  const validSort = sortOptions.some(([val]) => val === rawSort) ? rawSort! : 'id:desc';
+  const [sortField, sortDir] = validSort.split(':');
+  const rawPage = Number(searchParams.get('page') ?? '0');
+  const page = Number.isSafeInteger(rawPage) && rawPage >= 0 ? rawPage : 0;
+
+  const updateParams = useCallback(
+    (updates: Record<string, string | number | undefined>) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          Object.entries(updates).forEach(([k, v]) => {
+            if (v === undefined || v === '' || (k === 'page' && Number(v) === 0)) {
+              next.delete(k);
+            } else {
+              next.set(k, String(v));
+            }
+          });
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
 
   const [editing, setEditing] = useState<Part | null>(null);
   const [creating, setCreating] = useState(false);
@@ -110,13 +134,14 @@ export function PartsPage() {
     sortDir !== 'desc';
 
   const handleResetFilters = () => {
-    setQuery('');
-    setSupplierId('');
-    setOnlyLowStock(false);
     setActive(undefined);
-    setSortField('id');
-    setSortDir('desc');
-    setPage(0);
+    updateParams({
+      q: undefined,
+      supplier: undefined,
+      lowStock: undefined,
+      sort: undefined,
+      page: undefined,
+    });
   };
 
   const handleCreate = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -219,26 +244,16 @@ export function PartsPage() {
         header: 'Phụ tùng',
         cell: ({ row }) => (
           <div className="account-cell">
-            <span
-              className="avatar"
-              style={{
-                background: '#e0edff',
-                color: '#245bdb',
-                fontSize: '11px',
-                fontWeight: 700,
-              }}
-            >
+            <span className="avatar bg-primary-soft text-primary">
               <Package size={16} />
             </span>
             <div>
-              <strong style={{ display: 'block', color: '#172338' }}>
-                {row.original.partName}
-              </strong>
+              <strong style={{ display: 'block' }}>{row.original.partName}</strong>
               <span className="muted font-mono" style={{ fontSize: '12px' }}>
                 {row.original.sku}
               </span>
               {row.original.preferredSupplierName && (
-                <span style={{ display: 'block', fontSize: '11px', color: '#64748b' }}>
+                <span className="text-muted" style={{ display: 'block', fontSize: '11px' }}>
                   NCC: {row.original.preferredSupplierName}
                 </span>
               )}
@@ -254,9 +269,10 @@ export function PartsPage() {
       {
         id: 'prices',
         header: 'Đơn giá (VNĐ)',
+        meta: { align: 'right' },
         cell: ({ row }) => (
           <div style={{ fontSize: '13px' }}>
-            <div style={{ fontWeight: 650, color: '#172338' }}>
+            <div style={{ fontWeight: 650 }}>
               {Number(row.original.sellingPrice).toLocaleString('vi-VN')} đ
             </div>
             <div className="muted" style={{ fontSize: '11px' }}>
@@ -268,6 +284,7 @@ export function PartsPage() {
       {
         id: 'stock',
         header: 'Tồn kho & Khả dụng',
+        meta: { align: 'right' },
         cell: ({ row }) => {
           const stock = Number(row.original.stockQuantity || 0);
           const reserved = Number(row.original.reservedQuantity || 0);
@@ -277,13 +294,17 @@ export function PartsPage() {
 
           return (
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'flex-end',
+                  gap: '8px',
+                }}
+              >
                 <span
-                  style={{
-                    fontSize: '14px',
-                    fontWeight: 700,
-                    color: isLow ? '#b42335' : '#172338',
-                  }}
+                  className={isLow ? 'text-danger' : undefined}
+                  style={{ fontSize: '14px', fontWeight: 700 }}
                 >
                   {available} {row.original.unit}
                 </span>
@@ -367,9 +388,7 @@ export function PartsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="QUẢN LÝ KHO & VẬT TƯ"
         title="Danh mục phụ tùng"
-        description="Quản lý mã phụ tùng SKU, đơn vị tính, đơn giá, số lượng tồn kho khả dụng và cảnh báo tái đặt hàng."
         actions={
           canManage ? (
             <Button variant="primary" ref={createTrigger} onClick={() => setCreating(true)}>
@@ -426,8 +445,7 @@ export function PartsPage() {
                   placeholder="Nhập tên phụ tùng hoặc SKU"
                   value={query}
                   onChange={(e) => {
-                    setQuery(e.target.value);
-                    setPage(0);
+                    updateParams({ q: e.target.value || undefined, page: undefined });
                   }}
                 />
                 {query && (
@@ -436,8 +454,7 @@ export function PartsPage() {
                     className="search-clear"
                     aria-label="Xóa từ khóa tìm kiếm"
                     onClick={() => {
-                      setQuery('');
-                      setPage(0);
+                      updateParams({ q: undefined, page: undefined });
                     }}
                   >
                     <X size={15} />
@@ -454,16 +471,15 @@ export function PartsPage() {
                   type="button"
                   className={!onlyLowStock ? 'selected' : ''}
                   aria-pressed={!onlyLowStock}
-                  onClick={() => setOnlyLowStock(false)}
+                  onClick={() => updateParams({ lowStock: undefined, page: undefined })}
                 >
                   Tất cả tồn
                 </button>
                 <button
                   type="button"
-                  className={onlyLowStock ? 'selected' : ''}
+                  className={onlyLowStock ? 'selected bg-danger-soft text-danger' : ''}
                   aria-pressed={onlyLowStock}
-                  onClick={() => setOnlyLowStock(true)}
-                  style={onlyLowStock ? { background: '#fff1f2', color: '#b42335' } : {}}
+                  onClick={() => updateParams({ lowStock: '1', page: undefined })}
                 >
                   Cảnh báo ({lowStockParts?.length || 0})
                 </button>
@@ -478,8 +494,7 @@ export function PartsPage() {
                 className="input"
                 value={supplierId}
                 onChange={(e) => {
-                  setSupplierId(e.target.value);
-                  setPage(0);
+                  updateParams({ supplier: e.target.value || undefined, page: undefined });
                 }}
               >
                 <option value="">Tất cả nhà cung cấp</option>
@@ -499,10 +514,11 @@ export function PartsPage() {
                 className="input"
                 value={`${sortField}:${sortDir}`}
                 onChange={(e) => {
-                  const [f, d] = e.target.value.split(':');
-                  setSortField(f);
-                  setSortDir(d);
-                  setPage(0);
+                  const nextSort = e.target.value;
+                  updateParams({
+                    sort: nextSort === 'id:desc' ? undefined : nextSort,
+                    page: undefined,
+                  });
                 }}
               >
                 {sortOptions.map(([val, label]) => (
@@ -517,7 +533,7 @@ export function PartsPage() {
 
         {/* Nội dung bảng */}
         {isLoading ? (
-          <Loading label="Đang tải danh mục phụ tùng…" />
+          <TableSkeleton columns={columns.length} rows={6} label="Đang tải danh mục phụ tùng…" />
         ) : isError ? (
           <QueryError error={error} retry={() => refetch()} />
         ) : compact ? (
@@ -531,7 +547,7 @@ export function PartsPage() {
                     border: '1px solid var(--border)',
                     borderRadius: '10px',
                     padding: '14px',
-                    background: 'white',
+                    background: 'var(--surface)',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '8px',
@@ -564,7 +580,7 @@ export function PartsPage() {
                     </span>
                     <span>
                       Khả dụng:{' '}
-                      <strong style={{ color: isLow ? '#b42335' : '#245bdb' }}>
+                      <strong className={isLow ? 'text-danger' : 'text-primary'}>
                         {p.availableQuantity} {p.unit}
                       </strong>
                     </span>
@@ -575,7 +591,7 @@ export function PartsPage() {
                       justifyContent: 'space-between',
                       alignItems: 'center',
                       paddingTop: '8px',
-                      borderTop: '1px solid #f0f2f5',
+                      borderTop: '1px solid var(--border-light)',
                     }}
                   >
                     <span className="muted" style={{ fontSize: '11px' }}>
@@ -618,6 +634,12 @@ export function PartsPage() {
             columns={columns}
             data={displayList}
             busy={isFetching}
+            emptyTitle={isFiltered ? 'Không tìm thấy phụ tùng phù hợp' : 'Chưa có phụ tùng nào'}
+            emptyDescription={
+              isFiltered
+                ? 'Thử xóa bộ lọc hoặc đổi từ khóa SKU / tên phụ tùng.'
+                : 'Thêm phụ tùng mới để quản lý tồn kho và xuất cho lệnh sửa chữa.'
+            }
           />
         )}
 
@@ -637,14 +659,14 @@ export function PartsPage() {
             <Button
               variant="secondary"
               disabled={page === 0 || isFetching || onlyLowStock}
-              onClick={() => setPage((p) => Math.max(0, p - 1))}
+              onClick={() => updateParams({ page: Math.max(0, page - 1) })}
             >
               Trang trước
             </Button>
             <Button
               variant="secondary"
               disabled={page >= totalPages - 1 || isFetching || onlyLowStock}
-              onClick={() => setPage((p) => p + 1)}
+              onClick={() => updateParams({ page: page + 1 })}
             >
               Trang sau
             </Button>

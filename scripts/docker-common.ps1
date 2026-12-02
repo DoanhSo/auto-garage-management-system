@@ -43,7 +43,7 @@ function New-DockerConfiguration {
         try { $random.GetBytes($bytes) } finally { $random.Dispose() }
         return [Convert]::ToBase64String($bytes).Replace('+','-').Replace('/','_').TrimEnd('=')
     }
-    $frontend = Find-FreeDockerPort $(if ($FrontendPort -gt 0) { $FrontendPort } else { 3000 })
+    $frontend = Find-FreeDockerPort $(if ($FrontendPort -gt 0) { $FrontendPort } else { 5173 })
     $backend = Find-FreeDockerPort $BackendPort
     $keycloak = Find-FreeDockerPort ([Math]::Max($KeycloakPort, $backend + 1))
     $mysql = Find-FreeDockerPort 13307

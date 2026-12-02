@@ -1,5 +1,6 @@
 package com.Group13_65CNTT.AutoGarage.common.service.impl;
 
+import com.Group13_65CNTT.AutoGarage.common.config.BillingProperties;
 import com.Group13_65CNTT.AutoGarage.common.config.NotificationProperties;
 import com.Group13_65CNTT.AutoGarage.common.config.PaginationProperties;
 import com.Group13_65CNTT.AutoGarage.common.config.PasswordProperties;
@@ -17,6 +18,7 @@ public class UiPolicyServiceImpl implements UiPolicyService {
     private final PaginationProperties pagination;
     private final ReportProperties reports;
     private final NotificationProperties notifications;
+    private final BillingProperties billing;
 
     @Override
     public UiPolicyResponse getPolicy() {
@@ -28,6 +30,7 @@ public class UiPolicyServiceImpl implements UiPolicyService {
                 .paginationMaxPage(pagination.getMaxPage())
                 .reportMaxPeriodSeconds(reports.getMaxPeriod().toSeconds())
                 .garageTimeZone(notifications.getZone())
+                .vatRatePercent(billing.getVatRatePercent())
                 .build();
     }
 }

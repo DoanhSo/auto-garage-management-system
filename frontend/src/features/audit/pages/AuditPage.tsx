@@ -12,6 +12,7 @@ import {
   QueryError,
   ReadOnlyField,
   Sheet,
+  TableSkeleton,
 } from '../../../shared/components/ui';
 import { DataTable, Pagination } from '../../../shared/components/DataTable';
 import { useTableSearchParams } from '../../../shared/hooks/useTableSearchParams';
@@ -174,11 +175,7 @@ function ReadyAudit({ policy }: { policy: UiPolicy }) {
   );
   return (
     <>
-      <PageHeader
-        eyebrow="KIỂM SOÁT VÀ TRUY VẾT"
-        title="Nhật ký hoạt động"
-        description="Theo dõi những thay đổi quan trọng trong hệ thống."
-      />
+      <PageHeader title="Nhật ký hoạt động" />
       <div className="info-strip">
         <ShieldCheck size={18} />
         <span>Nhật ký chỉ đọc. Chỉ hiển thị thông tin kiểm toán được phép truy cập.</span>
@@ -296,8 +293,8 @@ function ReadyAudit({ policy }: { policy: UiPolicy }) {
           <p className="filter-help">
             Đường dẫn chứa mã người thực hiện không hợp lệ, hãy bấm Đặt lại bộ lọc.
           </p>
-        ) : !ready || events.isPending ? (
-          <Loading />
+        ) : events.isPending || (!events.data && !ready) ? (
+          <TableSkeleton columns={columns.length} rows={6} label="Đang tải nhật ký hoạt động…" />
         ) : events.error ? (
           <QueryError
             error={events.error}
@@ -311,7 +308,10 @@ function ReadyAudit({ policy }: { policy: UiPolicy }) {
               caption="Nhật ký hệ thống"
               columns={columns}
               data={events.data.content}
+              busy={events.isFetching || !ready}
               hideOnMobile={['entityType']}
+              emptyTitle="Không có nhật ký phù hợp"
+              emptyDescription="Thử thay đổi từ khóa tìm kiếm, phân hệ hoặc người thực hiện."
             />
             <Pagination
               page={table.page}

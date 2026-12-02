@@ -3,7 +3,7 @@ import { Eye } from 'lucide-react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useAuth } from '../../../app/providers/AuthProvider';
 import { DataTable } from '../../../shared/components/DataTable';
-import { Badge, Button, Loading, PageHeader, QueryError } from '../../../shared/components/ui';
+import { Badge, Button, PageHeader, QueryError, TableSkeleton } from '../../../shared/components/ui';
 import { formatDate, money } from '../../../shared/utils/format';
 import { MyPayslipModal } from '../components/MyPayslipModal';
 import { PayrollManagerView } from '../components/PayrollManagerView';
@@ -43,6 +43,7 @@ function MyPayslipsView() {
     {
       id: 'hours',
       header: 'Giờ công',
+      meta: { align: 'right' },
       cell: ({ row }) => (
         <span className="tabular">
           {hoursText(
@@ -63,6 +64,7 @@ function MyPayslipsView() {
     {
       id: 'net',
       header: 'Thực lĩnh',
+      meta: { align: 'right' },
       cell: ({ row }) => <strong className="tabular">{money(row.original.item.netPay)}</strong>,
     },
     {
@@ -78,12 +80,10 @@ function MyPayslipsView() {
 
   return (
     <div className="page">
-      <PageHeader
-        eyebrow="Cá nhân"
-        title="Phiếu lương của tôi"
-        description="Thu nhập từ giờ công, thưởng theo đơn hoàn thành và các khoản điều chỉnh."
-      />
-      {payslips.isLoading && <Loading />}
+      <PageHeader title="Phiếu lương của tôi" />
+      {payslips.isLoading && (
+        <TableSkeleton columns={columns.length} rows={6} label="Đang tải phiếu lương…" />
+      )}
       {payslips.isError && (
         <QueryError error={payslips.error} retry={() => void payslips.refetch()} />
       )}

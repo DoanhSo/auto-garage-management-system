@@ -1,18 +1,20 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Globe, House, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Wrench, X } from 'lucide-react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { House, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Sun, Wrench, X } from 'lucide-react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useAuth } from '../providers/AuthProvider';
+import { useTheme } from '../providers/ThemeProvider';
 import { useMeQuery, useLogoutMutation } from '../../features/auth/hooks/useAuthQueries';
 import { useUnreadCountQuery } from '../../features/notification/hooks/useNotifications';
 import { NotificationPopover } from '../../features/notification/components/NotificationPopover';
-import { Button, RoleBadge } from '../../shared/components/ui';
+import { Button } from '../../shared/components/ui';
 import { initials } from '../../shared/utils/format';
 import { isNavActive, navHref } from './navMatch';
 import { navForRole, sections, type NavItem } from './navItems';
 
 export function AppShell() {
   const { user, setCurrentUser } = useAuth();
+  const { resolvedTheme, toggleTheme } = useTheme();
   const me = useMeQuery();
   const logout = useLogoutMutation();
   const unread = useUnreadCountQuery();
@@ -21,7 +23,6 @@ export function AppShell() {
   const [mobile, setMobile] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const shiftLabel = new Date().getHours() < 12 ? 'Ca sáng' : 'Ca chiều';
 
   useEffect(() => {
     if (me.data) setCurrentUser(me.data);
@@ -140,18 +141,19 @@ export function AppShell() {
             <strong>{title}</strong>
           </div>
           <div className="header-actions">
-            <span className="garage-shift-pill">
-              <Wrench size={14} aria-hidden /> {shiftLabel}
-            </span>
+            <Button
+              variant="ghost"
+              onClick={toggleTheme}
+              aria-label={
+                resolvedTheme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'
+              }
+              title={
+                resolvedTheme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'
+              }
+            >
+              {resolvedTheme === 'dark' ? <Sun size={17} aria-hidden /> : <Moon size={17} aria-hidden />}
+            </Button>
             <NotificationPopover />
-            <div className="header-user-pill">
-              <span className="header-name">{user?.fullName}</span>
-              {user && <RoleBadge role={user.role} />}
-            </div>
-            <Link to="/" className="button button-ghost" title="Về trang chủ AutoGarage">
-              <Globe size={16} />
-              <span className="btn-label-desktop">Trang chủ</span>
-            </Link>
             <Button
               variant="ghost"
               onClick={async () => {

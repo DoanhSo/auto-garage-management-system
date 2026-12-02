@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Building2,
   Edit2,
@@ -17,11 +18,11 @@ import {
   Button,
   ConfirmDialog,
   Field,
-  Loading,
   Modal,
   PageHeader,
   StatusBadge,
   QueryError,
+  TableSkeleton,
 } from '../../../shared/components/ui';
 import { DataTable } from '../../../shared/components/DataTable';
 import { useMediaQuery } from '../../../shared/hooks/useMediaQuery';
@@ -49,13 +50,38 @@ const sortOptions = [
 export function SuppliersPage() {
   const compact = useMediaQuery('(max-width: 640px)');
   const notify = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const [query, setQuery] = useState('');
+  const query = searchParams.get('q') ?? '';
   const debouncedQuery = useDebouncedValue(query);
-  const [active, setActive] = useState<boolean | undefined>(undefined);
-  const [sortField, setSortField] = useState('id');
-  const [sortDir, setSortDir] = useState('desc');
-  const [page, setPage] = useState(0);
+  const rawActive = searchParams.get('active');
+  const active: boolean | undefined =
+    rawActive === 'true' ? true : rawActive === 'false' ? false : undefined;
+  const rawSort = searchParams.get('sort');
+  const validSort = sortOptions.some(([val]) => val === rawSort) ? rawSort! : 'id:desc';
+  const [sortField, sortDir] = validSort.split(':');
+  const rawPage = Number(searchParams.get('page') ?? '0');
+  const page = Number.isSafeInteger(rawPage) && rawPage >= 0 ? rawPage : 0;
+
+  const updateParams = useCallback(
+    (updates: Record<string, string | number | undefined>) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          Object.entries(updates).forEach(([k, v]) => {
+            if (v === undefined || v === '' || (k === 'page' && Number(v) === 0)) {
+              next.delete(k);
+            } else {
+              next.set(k, String(v));
+            }
+          });
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
 
   const [editing, setEditing] = useState<Supplier | null>(null);
   const [creating, setCreating] = useState(false);
@@ -84,11 +110,7 @@ export function SuppliersPage() {
     query.length > 0 || active !== undefined || sortField !== 'id' || sortDir !== 'desc';
 
   const handleResetFilters = () => {
-    setQuery('');
-    setActive(undefined);
-    setSortField('id');
-    setSortDir('desc');
-    setPage(0);
+    updateParams({ q: undefined, active: undefined, sort: undefined, page: undefined });
   };
 
   const handleCreate = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -188,18 +210,18 @@ export function SuppliersPage() {
         cell: ({ row }) => (
           <div className="text-sm">
             {row.original.phone && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#172338' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <Phone size={14} className="muted" />
                 <span>{row.original.phone}</span>
               </div>
             )}
             {row.original.email && (
               <div
+                className="text-muted"
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
-                  color: '#526278',
                   fontSize: '12px',
                   marginTop: '2px',
                 }}
@@ -220,7 +242,9 @@ export function SuppliersPage() {
         cell: ({ row }) => (
           <div style={{ fontSize: '13px' }}>
             {row.original.taxCode && (
-              <div style={{ fontWeight: 550, color: '#36485f' }}>MST: {row.original.taxCode}</div>
+              <div className="text-muted" style={{ fontWeight: 550 }}>
+                MST: {row.original.taxCode}
+              </div>
             )}
             <div
               className="muted"
@@ -240,10 +264,9 @@ export function SuppliersPage() {
       {
         accessorKey: 'paymentTermDays',
         header: 'Hạn nợ',
+        meta: { align: 'right' },
         cell: ({ row }) => (
-          <span style={{ fontWeight: 600, color: '#172338' }}>
-            {row.original.paymentTermDays} ngày
-          </span>
+          <span style={{ fontWeight: 600 }}>{row.original.paymentTermDays} ngày</span>
         ),
       },
       {
@@ -300,9 +323,7 @@ export function SuppliersPage() {
   return (
     <>
       <PageHeader
-        eyebrow="QUẢN LÝ KHO & VẬT TƯ"
         title="Nhà cung cấp"
-        description="Quản lý danh bạ đối tác cung cấp phụ tùng, chính sách công nợ và thông tin xuất hóa đơn."
         actions={
           <Button variant="primary" ref={createTrigger} onClick={() => setCreating(true)}>
             <Plus size={18} />
@@ -351,8 +372,7 @@ export function SuppliersPage() {
                   placeholder="Nhập tên, mã NCC, SĐT hoặc mã số thuế"
                   value={query}
                   onChange={(e) => {
-                    setQuery(e.target.value);
-                    setPage(0);
+                    updateParams({ q: e.target.value || undefined, page: undefined });
                   }}
                 />
                 {query && (
@@ -361,8 +381,7 @@ export function SuppliersPage() {
                     className="search-clear"
                     aria-label="Xóa từ khóa tìm kiếm"
                     onClick={() => {
-                      setQuery('');
-                      setPage(0);
+                      updateParams({ q: undefined, page: undefined });
                     }}
                   >
                     <X size={15} />
@@ -386,8 +405,10 @@ export function SuppliersPage() {
                     className={active === opt.value ? 'selected' : ''}
                     aria-pressed={active === opt.value}
                     onClick={() => {
-                      setActive(opt.value);
-                      setPage(0);
+                      updateParams({
+                        active: opt.value === undefined ? undefined : String(opt.value),
+                        page: undefined,
+                      });
                     }}
                   >
                     {opt.label}
@@ -404,10 +425,11 @@ export function SuppliersPage() {
                 className="input"
                 value={`${sortField}:${sortDir}`}
                 onChange={(e) => {
-                  const [f, d] = e.target.value.split(':');
-                  setSortField(f);
-                  setSortDir(d);
-                  setPage(0);
+                  const nextSort = e.target.value;
+                  updateParams({
+                    sort: nextSort === 'id:desc' ? undefined : nextSort,
+                    page: undefined,
+                  });
                 }}
               >
                 {sortOptions.map(([val, label]) => (
@@ -422,7 +444,7 @@ export function SuppliersPage() {
 
         {/* Nội dung bảng */}
         {isLoading ? (
-          <Loading label="Đang tải danh sách nhà cung cấp…" />
+          <TableSkeleton columns={columns.length} rows={6} label="Đang tải danh sách nhà cung cấp…" />
         ) : isError ? (
           <QueryError error={error} retry={() => refetch()} />
         ) : compact ? (
@@ -434,7 +456,7 @@ export function SuppliersPage() {
                   border: '1px solid var(--border)',
                   borderRadius: '10px',
                   padding: '14px',
-                  background: 'white',
+                  background: 'var(--surface)',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '8px',
@@ -476,10 +498,10 @@ export function SuppliersPage() {
                     justifyContent: 'space-between',
                     alignItems: 'center',
                     paddingTop: '8px',
-                    borderTop: '1px solid #f0f2f5',
+                    borderTop: '1px solid var(--border-light)',
                   }}
                 >
-                  <span style={{ fontSize: '12px', color: '#526278' }}>
+                  <span className="text-muted" style={{ fontSize: '12px' }}>
                     Hạn nợ: <strong>{s.paymentTermDays} ngày</strong>
                   </span>
                   <div className="row-actions">
@@ -516,6 +538,14 @@ export function SuppliersPage() {
             columns={columns}
             data={suppliersList}
             busy={isFetching}
+            emptyTitle={
+              isFiltered ? 'Không tìm thấy nhà cung cấp phù hợp' : 'Chưa có nhà cung cấp nào'
+            }
+            emptyDescription={
+              isFiltered
+                ? 'Thử xóa bộ lọc hoặc đổi từ khóa tìm kiếm.'
+                : 'Thêm nhà cung cấp mới để lập phiếu nhập kho và theo dõi công nợ phải trả.'
+            }
           />
         )}
 
@@ -535,14 +565,14 @@ export function SuppliersPage() {
             <Button
               variant="secondary"
               disabled={page === 0 || isFetching}
-              onClick={() => setPage((p) => Math.max(0, p - 1))}
+              onClick={() => updateParams({ page: Math.max(0, page - 1) })}
             >
               Trang trước
             </Button>
             <Button
               variant="secondary"
               disabled={page >= totalPages - 1 || isFetching}
-              onClick={() => setPage((p) => p + 1)}
+              onClick={() => updateParams({ page: page + 1 })}
             >
               Trang sau
             </Button>

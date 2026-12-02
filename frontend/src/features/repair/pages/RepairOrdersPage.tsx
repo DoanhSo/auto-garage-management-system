@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Eye, Info, RefreshCw } from 'lucide-react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useAuth } from '../../../app/providers/AuthProvider';
-import { Button, Loading, PageHeader, QueryError } from '../../../shared/components/ui';
+import { Button, Loading, PageHeader, QueryError, TableSkeleton } from '../../../shared/components/ui';
 import { DataTable, Pagination } from '../../../shared/components/DataTable';
 import { useUiPolicy } from '../../../shared/config/policy';
 import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
@@ -72,6 +72,7 @@ function ReadyRepairOrders({ policy }: { policy: UiPolicy }) {
       {
         accessorKey: 'odometerIn',
         header: 'Số km vào',
+        meta: { align: 'right' },
         cell: ({ row }) => (
           <span className="nowrap">{row.original.odometerIn.toLocaleString('vi-VN')} km</span>
         ),
@@ -108,17 +109,12 @@ function ReadyRepairOrders({ policy }: { policy: UiPolicy }) {
     [openDetail],
   );
 
+  const isFiltering = Boolean(keyword.trim() || status);
   const ready = keyword === debounced;
   return (
     <>
       <PageHeader
-        eyebrow={isCustomer ? 'XE CỦA TÔI' : 'ĐIỀU HÀNH XƯỞNG'}
         title={isCustomer ? 'Tiến độ sửa xe' : 'Lệnh sửa chữa'}
-        description={
-          isCustomer
-            ? 'Theo dõi tiến độ sửa chữa và duyệt báo giá cho xe của bạn.'
-            : 'Theo dõi tiến độ sửa chữa, phân bổ khoang làm việc và bàn giao xe cho khách.'
-        }
         actions={
           <Button
             variant="secondary"
@@ -166,8 +162,12 @@ function ReadyRepairOrders({ policy }: { policy: UiPolicy }) {
           sortDir={sortDir}
           onChange={table.update}
         />
-        {orders.isPending || !ready ? (
-          <Loading />
+        {orders.isPending || (!orders.data && !ready) ? (
+          <TableSkeleton
+            columns={columns.length}
+            rows={6}
+            label="Đang tải danh sách lệnh sửa chữa…"
+          />
         ) : orders.error ? (
           <QueryError
             error={orders.error}
@@ -186,8 +186,16 @@ function ReadyRepairOrders({ policy }: { policy: UiPolicy }) {
                 caption="Danh sách lệnh sửa chữa"
                 columns={columns}
                 data={orders.data.content}
-                busy={orders.isFetching}
+                busy={orders.isFetching || !ready}
                 hideOnMobile={['customerComplaint', 'receivedAt']}
+                emptyTitle={
+                  isFiltering ? 'Không tìm thấy lệnh sửa chữa phù hợp' : 'Chưa có lệnh sửa chữa nào'
+                }
+                emptyDescription={
+                  isFiltering
+                    ? 'Thử xóa bộ lọc hoặc đổi từ khóa tìm kiếm.'
+                    : 'Lệnh sửa chữa sẽ được tạo tự động khi lễ tân tiếp nhận xe vào xưởng.'
+                }
               />
             )}
             <Pagination

@@ -28,6 +28,7 @@ import {
   Modal,
   PageHeader,
   QueryError,
+  TableSkeleton,
 } from '../../../shared/components/ui';
 import { DataTable } from '../../../shared/components/DataTable';
 import { useMediaQuery } from '../../../shared/hooks/useMediaQuery';
@@ -349,20 +350,11 @@ export function InventoryDocumentsPage() {
         header: 'Chứng từ kho',
         cell: ({ row }) => (
           <div className="account-cell">
-            <span
-              className="avatar"
-              style={{
-                background: '#edf3ff',
-                color: '#245bdb',
-                fontWeight: 700,
-              }}
-            >
+            <span className="avatar bg-primary-soft text-primary">
               <FileText size={16} />
             </span>
             <div>
-              <strong style={{ color: '#172338', fontFamily: 'monospace' }}>
-                {row.original.documentCode}
-              </strong>
+              <strong className="code-cell">{row.original.documentCode}</strong>
               <div style={{ marginTop: '2px' }}>{renderTypeBadge(row.original.documentType)}</div>
             </div>
           </div>
@@ -375,11 +367,11 @@ export function InventoryDocumentsPage() {
           const doc = row.original;
           return (
             <div style={{ fontSize: '13px' }}>
-              {doc.supplierName && (
-                <div style={{ fontWeight: 600, color: '#172338' }}>{doc.supplierName}</div>
-              )}
+              {doc.supplierName && <div style={{ fontWeight: 600 }}>{doc.supplierName}</div>}
               {doc.repairOrderId && (
-                <div style={{ fontWeight: 600, color: '#245bdb' }}>Phiếu: #{doc.repairOrderId}</div>
+                <div className="text-primary" style={{ fontWeight: 600 }}>
+                  Phiếu: #{doc.repairOrderId}
+                </div>
               )}
               {doc.supplierInvoiceNumber && (
                 <div className="muted" style={{ fontSize: '12px' }}>
@@ -396,9 +388,10 @@ export function InventoryDocumentsPage() {
       {
         id: 'quantityAndAmount',
         header: 'Số lượng & Giá trị',
+        meta: { align: 'right' },
         cell: ({ row }) => (
           <div style={{ fontSize: '13px' }}>
-            <div style={{ fontWeight: 650, color: '#172338' }}>
+            <div style={{ fontWeight: 650 }}>
               {Number(row.original.totalAmount || 0).toLocaleString('vi-VN')} đ
             </div>
             <div className="muted" style={{ fontSize: '11px' }}>
@@ -446,9 +439,9 @@ export function InventoryDocumentsPage() {
                 <>
                   <Button
                     variant="ghost"
+                    className="text-primary"
                     aria-label={`Ghi sổ chứng từ ${doc.documentCode}`}
                     onClick={() => setPostingDoc(doc)}
-                    style={{ color: '#245bdb' }}
                   >
                     <CheckCircle2 size={16} />
                     <span>Ghi sổ</span>
@@ -487,9 +480,7 @@ export function InventoryDocumentsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="QUẢN LÝ KHO & VẬT TƯ"
         title="Chứng từ kho"
-        description="Quản lý phiếu nhập mua, xuất kho sửa chữa, trả hàng nhà cung cấp và điều chỉnh tồn kho."
         actions={
           canManage ? (
             <Button variant="primary" ref={createTrigger} onClick={() => setCreating(true)}>
@@ -637,7 +628,7 @@ export function InventoryDocumentsPage() {
 
         {/* Bảng danh sách */}
         {isLoading ? (
-          <Loading label="Đang tải danh sách chứng từ kho…" />
+          <TableSkeleton columns={columns.length} rows={6} label="Đang tải danh sách chứng từ kho…" />
         ) : isError ? (
           <QueryError error={error} retry={() => refetch()} />
         ) : compact ? (
@@ -649,7 +640,7 @@ export function InventoryDocumentsPage() {
                   border: '1px solid var(--border)',
                   borderRadius: '10px',
                   padding: '14px',
-                  background: 'white',
+                  background: 'var(--surface)',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '8px',
@@ -670,7 +661,7 @@ export function InventoryDocumentsPage() {
                   </div>
                   {renderStatusBadge(doc.status)}
                 </div>
-                <div style={{ fontSize: '13px', color: '#526278' }}>
+                <div className="text-muted" style={{ fontSize: '13px' }}>
                   {doc.supplierName && (
                     <div>
                       NCC: <strong>{doc.supplierName}</strong>
@@ -688,10 +679,10 @@ export function InventoryDocumentsPage() {
                     justifyContent: 'space-between',
                     alignItems: 'center',
                     paddingTop: '8px',
-                    borderTop: '1px solid #f0f2f5',
+                    borderTop: '1px solid var(--border-light)',
                   }}
                 >
-                  <span style={{ fontSize: '13px', fontWeight: 650, color: '#172338' }}>
+                  <span style={{ fontSize: '13px', fontWeight: 650 }}>
                     {Number(doc.totalAmount || 0).toLocaleString('vi-VN')} đ
                   </span>
                   <div className="row-actions">
@@ -701,8 +692,8 @@ export function InventoryDocumentsPage() {
                     {canManage && doc.status === 'DRAFT' && (
                       <Button
                         variant="ghost"
+                        className="text-primary"
                         onClick={() => setPostingDoc(doc)}
-                        style={{ color: '#245bdb' }}
                       >
                         <CheckCircle2 size={15} /> Ghi sổ
                       </Button>
@@ -718,6 +709,12 @@ export function InventoryDocumentsPage() {
             columns={columns}
             data={documentsList}
             busy={isFetching}
+            emptyTitle={isFiltered ? 'Không tìm thấy chứng từ phù hợp' : 'Chưa có chứng từ kho nào'}
+            emptyDescription={
+              isFiltered
+                ? 'Thử xóa bộ lọc hoặc đổi từ khóa tìm kiếm.'
+                : 'Lập phiếu nhập kho hoặc xuất kho sửa chữa để bắt đầu theo dõi vật tư.'
+            }
           />
         )}
 
@@ -874,9 +871,9 @@ export function InventoryDocumentsPage() {
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
                     <thead
                       style={{
-                        background: '#f8fafc',
+                        background: 'var(--surface-muted)',
                         borderBottom: '1px solid var(--border)',
-                        color: '#526278',
+                        color: 'var(--text-muted)',
                         fontSize: '11px',
                         fontWeight: 600,
                       }}
@@ -903,7 +900,7 @@ export function InventoryDocumentsPage() {
                           quantity: c.reservedQuantity,
                         };
                         return (
-                          <tr key={key} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                          <tr key={key} style={{ borderBottom: '1px solid var(--border-light)' }}>
                             <td style={{ padding: '6px 12px', textAlign: 'center' }}>
                               <input
                                 type="checkbox"
@@ -998,9 +995,9 @@ export function InventoryDocumentsPage() {
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
                   <thead
                     style={{
-                      background: '#f8fafc',
+                      background: 'var(--surface-muted)',
                       borderBottom: '1px solid var(--border)',
-                      color: '#526278',
+                      color: 'var(--text-muted)',
                       fontSize: '11px',
                       fontWeight: 600,
                       position: 'sticky',
@@ -1026,7 +1023,7 @@ export function InventoryDocumentsPage() {
                     {lines.map((line, idx) => {
                       const rowTotal = (Number(line.quantity) || 0) * (Number(line.unitCost) || 0);
                       return (
-                        <tr key={idx} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                        <tr key={idx} style={{ borderBottom: '1px solid var(--border-light)' }}>
                           <td style={{ padding: '6px 12px' }}>
                             <select
                               className="input"
@@ -1106,8 +1103,10 @@ export function InventoryDocumentsPage() {
                   gap: '12px',
                 }}
               >
-                <span style={{ fontSize: '13px', color: '#526278' }}>Tổng cộng ước tính:</span>
-                <strong style={{ fontSize: '17px', color: '#245bdb' }}>
+                <span className="text-muted" style={{ fontSize: '13px' }}>
+                  Tổng cộng ước tính:
+                </span>
+                <strong className="text-primary" style={{ fontSize: '17px' }}>
                   {totalCalculated.toLocaleString('vi-VN')} đ
                 </strong>
               </div>
@@ -1144,7 +1143,7 @@ export function InventoryDocumentsPage() {
                 display: 'grid',
                 gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
                 gap: '12px 16px',
-                background: '#f8fafc',
+                background: 'var(--surface-muted)',
                 padding: '14px 18px',
                 borderRadius: '8px',
               }}
@@ -1185,7 +1184,7 @@ export function InventoryDocumentsPage() {
                   style={{
                     gridColumn: '1 / -1',
                     paddingTop: '4px',
-                    borderTop: '1px solid #eef2f6',
+                    borderTop: '1px solid var(--border-light)',
                   }}
                 >
                   <span className="muted" style={{ fontSize: '12px' }}>
@@ -1209,9 +1208,9 @@ export function InventoryDocumentsPage() {
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
                 <thead
                   style={{
-                    background: '#f8fafc',
+                    background: 'var(--surface-muted)',
                     borderBottom: '1px solid var(--border)',
-                    color: '#526278',
+                    color: 'var(--text-muted)',
                     fontSize: '11px',
                     fontWeight: 600,
                     position: 'sticky',
@@ -1230,8 +1229,10 @@ export function InventoryDocumentsPage() {
                 </thead>
                 <tbody>
                   {viewingDoc.items?.map((item, idx) => (
-                    <tr key={item.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                      <td style={{ padding: '8px 12px', color: '#64748b' }}>{idx + 1}</td>
+                    <tr key={item.id} style={{ borderBottom: '1px solid var(--border-light)' }}>
+                      <td className="text-muted" style={{ padding: '8px 12px' }}>
+                        {idx + 1}
+                      </td>
                       <td style={{ padding: '8px 12px', fontFamily: 'monospace', fontWeight: 600 }}>
                         {item.partSku}
                       </td>
@@ -1260,8 +1261,10 @@ export function InventoryDocumentsPage() {
                 paddingRight: '8px',
               }}
             >
-              <span style={{ fontSize: '13px', color: '#526278' }}>Tổng giá trị chứng từ:</span>
-              <strong style={{ fontSize: '18px', color: '#245bdb' }}>
+              <span className="text-muted" style={{ fontSize: '13px' }}>
+                Tổng giá trị chứng từ:
+              </span>
+              <strong className="text-primary" style={{ fontSize: '18px' }}>
                 {Number(viewingDoc.totalAmount).toLocaleString('vi-VN')} đ
               </strong>
             </div>

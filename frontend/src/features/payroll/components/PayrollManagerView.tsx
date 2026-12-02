@@ -22,9 +22,9 @@ import {
   Badge,
   Button,
   ConfirmDialog,
-  Loading,
   PageHeader,
   QueryError,
+  TableSkeleton,
 } from '../../../shared/components/ui';
 import { csvMoney, csvSections, downloadCsv } from '../../../shared/utils/csvExport';
 import { RelatedLinks } from '../../../shared/components/RelatedLinks';
@@ -235,6 +235,7 @@ export function PayrollManagerView({ canApprove }: { canApprove: boolean }) {
     {
       id: 'shifts',
       header: 'Ca trực',
+      meta: { align: 'right' },
       cell: ({ row }) => <span className="tabular">{row.original.shiftCount}</span>,
     },
     {
@@ -249,6 +250,7 @@ export function PayrollManagerView({ canApprove }: { canApprove: boolean }) {
     {
       id: 'hours',
       header: 'Giờ công thực tế',
+      meta: { align: 'right' },
       cell: ({ row }) => (
         <span className="tabular">
           {hoursText(Number(row.original.regularHours) + Number(row.original.overtimeHours))}
@@ -260,21 +262,25 @@ export function PayrollManagerView({ canApprove }: { canApprove: boolean }) {
     {
       id: 'base',
       header: 'Lương cơ bản',
+      meta: { align: 'right' },
       cell: ({ row }) => <span className="tabular">{money(row.original.baseSalarySnapshot)}</span>,
     },
     {
       id: 'hourly',
       header: 'Lương giờ công',
+      meta: { align: 'right' },
       cell: ({ row }) => <span className="tabular">{money(row.original.hourlyPayAmount)}</span>,
     },
     {
       id: 'bonus',
       header: 'Thưởng đơn & hoa hồng',
+      meta: { align: 'right' },
       cell: ({ row }) => <span className="tabular">{money(row.original.commissionAmount)}</span>,
     },
     {
       id: 'adjust',
       header: 'Phụ cấp / Giảm trừ',
+      meta: { align: 'right' },
       cell: ({ row }) => (
         <span className="tabular">
           +{money(row.original.allowanceAmount)} / −{money(row.original.deductionAmount)}
@@ -284,6 +290,7 @@ export function PayrollManagerView({ canApprove }: { canApprove: boolean }) {
     {
       id: 'net',
       header: 'Thực nhận',
+      meta: { align: 'right' },
       cell: ({ row }) => <strong className="tabular net-pay">{money(row.original.netPay)}</strong>,
     },
     {
@@ -311,11 +318,7 @@ export function PayrollManagerView({ canApprove }: { canApprove: boolean }) {
 
   return (
     <div className="page">
-      <PageHeader
-        eyebrow="Tài chính & Nhân sự"
-        title="Bảng lương"
-        description="Theo dõi giờ công, năng suất, thưởng ca và thực lĩnh của nhân viên theo tháng."
-      />
+      <PageHeader title="Bảng lương" />
       <RelatedLinks
         links={[
           { to: '/staff', label: 'Quản lý nhân viên', roles: STAFF_MANAGE_ROLES },
@@ -423,7 +426,9 @@ export function PayrollManagerView({ canApprove }: { canApprove: boolean }) {
         />
       )}
 
-      {tab === 'monthly' && query.isLoading && <Loading />}
+      {tab === 'monthly' && query.isLoading && (
+        <TableSkeleton columns={columns.length} rows={6} label="Đang tải bảng lương…" />
+      )}
       {query.isError && <QueryError error={query.error} retry={() => void query.refetch()} />}
 
       {tab === 'monthly' && query.isSuccess && !period && (

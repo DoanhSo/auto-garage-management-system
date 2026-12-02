@@ -1,12 +1,12 @@
 .auth-page {
-  --auth-bg: #f5f7fb;
-  --auth-surface: #ffffff;
-  --auth-ink: #101828;
-  --auth-muted: #526278;
-  --auth-border: #e3e8f0;
-  --auth-input-border: #d5dce7;
-  --auth-primary: #245bdb;
-  --auth-primary-soft: #eef4ff;
+  --auth-bg: var(--bg, #f5f7fb);
+  --auth-surface: var(--surface, #ffffff);
+  --auth-ink: var(--text-strong, #101828);
+  --auth-muted: var(--text-muted, #526278);
+  --auth-border: var(--border, #e3e8f0);
+  --auth-input-border: var(--border-strong, #d5dce7);
+  --auth-primary: var(--primary, #245bdb);
+  --auth-primary-soft: var(--primary-bg, #eef4ff);
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
@@ -91,7 +91,7 @@
   overflow: hidden;
   border-radius: 14px;
   background: var(--auth-surface);
-  box-shadow: 0 6px 28px rgb(16 24 40 / 0.08);
+  box-shadow: var(--shadow-md, 0 6px 28px rgb(16 24 40 / 0.08));
 }
 
 .auth-card-register {
@@ -325,7 +325,7 @@
 }
 
 .auth-alt-action:hover {
-  background: #e0ebff;
+  background: color-mix(in srgb, var(--auth-primary) 16%, transparent);
 }
 
 .auth-note {
@@ -419,6 +419,7 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
+  color: var(--auth-ink);
   font: inherit;
   cursor: pointer;
 }
@@ -437,6 +438,7 @@
   background: none;
   border: 0;
   padding: 0;
+  color: var(--auth-primary);
   font: inherit;
   cursor: pointer;
 }
@@ -461,6 +463,7 @@
   border: 1px solid var(--border, rgba(0, 0, 0, 0.12));
   border-radius: 999px;
   background: transparent;
+  color: var(--auth-ink);
   font: inherit;
   font-size: 0.875rem;
   cursor: pointer;
@@ -470,6 +473,10 @@
 }
 
 @media (max-width: 479px) {
+  .auth-hotline span {
+    display: none;
+  }
+
   .auth-main {
     padding: 8px;
     align-items: flex-start;
@@ -482,5 +489,14 @@
   .auth-form-options {
     flex-wrap: wrap;
     gap: 8px 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-page *,
+  .auth-page *::before,
+  .auth-page *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
   }
 }

@@ -11,7 +11,13 @@ import {
   X,
 } from 'lucide-react';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Badge, Button, Loading, PageHeader, QueryError } from '../../../shared/components/ui';
+import {
+  Badge,
+  Button,
+  PageHeader,
+  QueryError,
+  TableSkeleton,
+} from '../../../shared/components/ui';
 import { DataTable } from '../../../shared/components/DataTable';
 import { useMediaQuery } from '../../../shared/hooks/useMediaQuery';
 import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
@@ -63,16 +69,12 @@ export function StockReconciliationPage() {
         cell: ({ row }) => (
           <div className="account-cell">
             <span
-              className="avatar"
-              style={{
-                background: row.original.matched ? '#edf3ff' : '#fff1f2',
-                color: row.original.matched ? '#245bdb' : '#b42335',
-              }}
+              className={`avatar ${row.original.matched ? 'bg-primary-soft text-primary' : 'bg-danger-soft text-danger'}`}
             >
               <Package size={16} />
             </span>
             <div>
-              <strong style={{ color: '#172338' }}>{row.original.partName}</strong>
+              <strong>{row.original.partName}</strong>
               <span className="muted font-mono" style={{ fontSize: '12px' }}>
                 {row.original.sku}
               </span>
@@ -83,33 +85,32 @@ export function StockReconciliationPage() {
       {
         accessorKey: 'stockQuantity',
         header: 'Tồn kho hiện tại',
+        meta: { align: 'right' },
         cell: ({ row }) => (
-          <span style={{ fontWeight: 650, color: '#172338' }}>{row.original.stockQuantity}</span>
+          <span style={{ fontWeight: 650 }}>{row.original.stockQuantity}</span>
         ),
       },
       {
         accessorKey: 'ledgerQuantity',
         header: 'Lũy kế sổ kho',
+        meta: { align: 'right' },
         cell: ({ row }) => (
-          <span style={{ fontWeight: 650, color: '#36485f' }}>{row.original.ledgerQuantity}</span>
+          <span className="text-muted" style={{ fontWeight: 650 }}>
+            {row.original.ledgerQuantity}
+          </span>
         ),
       },
       {
         id: 'discrepancy',
         header: 'Chênh lệch',
+        meta: { align: 'right' },
         cell: ({ row }) => {
           const diff = Number(row.original.discrepancy || 0);
           if (diff === 0) {
             return <span className="muted font-mono">0</span>;
           }
           return (
-            <span
-              style={{
-                fontWeight: 700,
-                color: '#b42335',
-                fontFamily: 'monospace',
-              }}
-            >
+            <span className="text-danger font-mono" style={{ fontWeight: 700 }}>
               {diff > 0 ? `+${diff}` : diff}
             </span>
           );
@@ -150,9 +151,7 @@ export function StockReconciliationPage() {
   return (
     <>
       <PageHeader
-        eyebrow="QUẢN LÝ KHO & VẬT TƯ"
         title="Đối soát kho & Sổ cái"
-        description="Đối chiếu số lượng phụ tùng thực tế trong kho với lịch sử nhập xuất để phát hiện chênh lệch kịp thời."
         actions={
           <Button variant="secondary" onClick={() => refetch()} pending={isFetching}>
             <RefreshCw size={16} className={isFetching ? 'spin' : ''} />
@@ -170,7 +169,7 @@ export function StockReconciliationPage() {
       </div>
 
       {/* KPI Cards thống kê */}
-      <section className="metric-grid snapshot-metrics" aria-label="Tổng quan đối soát tồn kho">
+      <section className="metric-grid metric-strip snapshot-metrics" aria-label="Tổng quan đối soát tồn kho">
         <article className="metric-card metric-tone-primary">
           <div className="metric-label">
             <span>Tổng phụ tùng đối soát</span>
@@ -281,10 +280,9 @@ export function StockReconciliationPage() {
                 </button>
                 <button
                   type="button"
-                  className={filterDiscrepancyOnly ? 'selected' : ''}
+                  className={filterDiscrepancyOnly ? 'selected bg-danger-soft text-danger' : ''}
                   aria-pressed={filterDiscrepancyOnly}
                   onClick={() => setFilterDiscrepancyOnly(true)}
-                  style={filterDiscrepancyOnly ? { background: '#fff1f2', color: '#b42335' } : {}}
                 >
                   Chỉ xem lệch ({discrepancyCount})
                 </button>
@@ -295,13 +293,17 @@ export function StockReconciliationPage() {
 
         {/* Nội dung đối soát */}
         {isLoading ? (
-          <Loading label="Đang kiểm tra và đối soát sổ kho…" />
+          <TableSkeleton
+            columns={columns.length}
+            rows={6}
+            label="Đang kiểm tra và đối soát sổ kho…"
+          />
         ) : isError ? (
           <QueryError error={error} retry={() => refetch()} />
         ) : filteredList.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '48px 16px' }}>
-            <CheckCircle2 size={44} style={{ color: '#059669', margin: '0 auto 8px' }} />
-            <h3 style={{ fontSize: '16px', fontWeight: 650, color: '#172338' }}>
+            <CheckCircle2 size={44} className="text-success" style={{ margin: '0 auto 8px' }} />
+            <h3 style={{ fontSize: '16px', fontWeight: 650 }}>
               {isFiltered
                 ? 'Không có phụ tùng nào phù hợp bộ lọc'
                 : reconciliations.length === 0
@@ -323,7 +325,7 @@ export function StockReconciliationPage() {
                   border: '1px solid var(--border)',
                   borderRadius: '10px',
                   padding: '14px',
-                  background: 'white',
+                  background: 'var(--surface)',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '8px',
@@ -357,11 +359,11 @@ export function StockReconciliationPage() {
                   </span>
                 </div>
                 <div
+                  className="text-muted"
                   style={{
                     fontSize: '12px',
-                    color: '#526278',
                     paddingTop: '4px',
-                    borderTop: '1px solid #f0f2f5',
+                    borderTop: '1px solid var(--border-light)',
                   }}
                 >
                   Khả dụng: <strong>{item.availableQuantity}</strong> (Đang giữ:{' '}

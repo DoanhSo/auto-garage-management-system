@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -16,10 +17,10 @@ import {
   Badge,
   Button,
   Field,
-  Loading,
   Modal,
   PageHeader,
   QueryError,
+  TableSkeleton,
 } from '../../../shared/components/ui';
 import { DataTable } from '../../../shared/components/DataTable';
 import { useMediaQuery } from '../../../shared/hooks/useMediaQuery';
@@ -53,13 +54,38 @@ export function PaymentsPage() {
   const notify = useToast();
   const { user } = useAuth();
   const isAdmin = user?.role === 'ADMIN';
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const [query, setQuery] = useState('');
+  const query = searchParams.get('q') ?? '';
   const debouncedQuery = useDebouncedValue(query);
-  const [direction, setDirection] = useState<PaymentDirection | ''>('');
-  const [sortField, setSortField] = useState('id');
-  const [sortDir, setSortDir] = useState('desc');
-  const [page, setPage] = useState(0);
+  const rawDirection = searchParams.get('direction');
+  const direction: PaymentDirection | '' =
+    rawDirection === 'IN' || rawDirection === 'OUT' ? rawDirection : '';
+  const rawSort = searchParams.get('sort');
+  const validSort = sortOptions.some(([val]) => val === rawSort) ? rawSort! : 'id:desc';
+  const [sortField, sortDir] = validSort.split(':');
+  const rawPage = Number(searchParams.get('page') ?? '0');
+  const page = Number.isSafeInteger(rawPage) && rawPage >= 0 ? rawPage : 0;
+
+  const updateParams = useCallback(
+    (updates: Record<string, string | number | undefined>) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          Object.entries(updates).forEach(([k, v]) => {
+            if (v === undefined || v === '' || (k === 'page' && Number(v) === 0)) {
+              next.delete(k);
+            } else {
+              next.set(k, String(v));
+            }
+          });
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
 
   // Modal Chi trả NCC
   const [payingSupplier, setPayingSupplier] = useState(false);
@@ -113,11 +139,7 @@ export function PaymentsPage() {
     query.length > 0 || direction !== '' || sortField !== 'id' || sortDir !== 'desc';
 
   const handleResetFilters = () => {
-    setQuery('');
-    setDirection('');
-    setSortField('id');
-    setSortDir('desc');
-    setPage(0);
+    updateParams({ q: undefined, direction: undefined, sort: undefined, page: undefined });
   };
 
   const handlePaySupplier = async (e: React.FormEvent) => {
@@ -182,19 +204,12 @@ export function PaymentsPage() {
           return (
             <div className="account-cell">
               <span
-                className="avatar"
-                style={{
-                  background: isIncome ? '#ecfdf5' : '#fff1f2',
-                  color: isIncome ? '#059669' : '#b42335',
-                  fontWeight: 700,
-                }}
+                className={`avatar ${isIncome ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger'}`}
               >
                 {isIncome ? <ArrowDownLeft size={16} /> : <ArrowUpRight size={16} />}
               </span>
               <div>
-                <strong style={{ color: '#172338', fontFamily: 'monospace' }}>
-                  {row.original.transactionCode}
-                </strong>
+                <strong className="code-cell">{row.original.transactionCode}</strong>
                 <div style={{ marginTop: '2px' }}>
                   <Badge variant={isIncome ? 'success' : 'danger'}>
                     {isIncome ? 'Thu tiền khách' : 'Chi trả nhà cung cấp'}
@@ -213,11 +228,11 @@ export function PaymentsPage() {
           return (
             <div style={{ fontSize: '13px' }}>
               {p.invoiceCode && (
-                <div style={{ fontWeight: 600, color: '#245bdb' }}>HĐ: {p.invoiceCode}</div>
+                <div className="text-primary" style={{ fontWeight: 600 }}>
+                  HĐ: {p.invoiceCode}
+                </div>
               )}
-              {p.documentCode && (
-                <div style={{ fontWeight: 600, color: '#36485f' }}>Phiếu kho: {p.documentCode}</div>
-              )}
+              {p.documentCode && <div style={{ fontWeight: 600 }}>Phiếu kho: {p.documentCode}</div>}
               {p.providerReference && (
                 <div className="muted font-mono" style={{ fontSize: '11px' }}>
                   Mã tham chiếu: {p.providerReference}
@@ -231,15 +246,13 @@ export function PaymentsPage() {
       {
         id: 'amount',
         header: 'Số tiền (VNĐ)',
+        meta: { align: 'right' },
         cell: ({ row }) => {
           const isIncome = row.original.direction === 'IN';
           return (
             <span
-              style={{
-                fontSize: '14px',
-                fontWeight: 700,
-                color: isIncome ? '#059669' : '#b42335',
-              }}
+              className={isIncome ? 'text-success' : 'text-danger'}
+              style={{ fontSize: '14px', fontWeight: 700 }}
             >
               {isIncome ? '+' : '-'}
               {Number(row.original.amount).toLocaleString('vi-VN')} đ
@@ -272,7 +285,7 @@ export function PaymentsPage() {
         header: 'Ghi chú / Người lập',
         cell: ({ row }) => (
           <div style={{ fontSize: '12px' }}>
-            <div style={{ color: '#172338' }}>{row.original.notes || '—'}</div>
+            <div>{row.original.notes || '—'}</div>
             {row.original.recordedByName && (
               <div className="muted" style={{ fontSize: '11px' }}>
                 Bởi: {row.original.recordedByName}
@@ -292,9 +305,7 @@ export function PaymentsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="QUẢN LÝ TÀI CHÍNH & THANH TOÁN"
         title="Sổ quỹ Thu / Chi"
-        description="Nhật ký giao dịch thu tiền khách hàng và thanh toán tiền hàng nhà cung cấp."
         actions={
           isAdmin ? (
             <Button variant="primary" ref={createTrigger} onClick={openPaySupplier}>
@@ -350,8 +361,7 @@ export function PaymentsPage() {
                   placeholder="Nhập mã giao dịch, số tham chiếu..."
                   value={query}
                   onChange={(e) => {
-                    setQuery(e.target.value);
-                    setPage(0);
+                    updateParams({ q: e.target.value || undefined, page: undefined });
                   }}
                 />
                 {query && (
@@ -360,8 +370,7 @@ export function PaymentsPage() {
                     className="search-clear"
                     aria-label="Xóa từ khóa tìm kiếm"
                     onClick={() => {
-                      setQuery('');
-                      setPage(0);
+                      updateParams({ q: undefined, page: undefined });
                     }}
                   >
                     <X size={15} />
@@ -385,8 +394,7 @@ export function PaymentsPage() {
                     className={direction === opt.value ? 'selected' : ''}
                     aria-pressed={direction === opt.value}
                     onClick={() => {
-                      setDirection(opt.value as PaymentDirection | '');
-                      setPage(0);
+                      updateParams({ direction: opt.value || undefined, page: undefined });
                     }}
                   >
                     {opt.label}
@@ -403,10 +411,11 @@ export function PaymentsPage() {
                 className="input"
                 value={`${sortField}:${sortDir}`}
                 onChange={(e) => {
-                  const [f, d] = e.target.value.split(':');
-                  setSortField(f);
-                  setSortDir(d);
-                  setPage(0);
+                  const nextSort = e.target.value;
+                  updateParams({
+                    sort: nextSort === 'id:desc' ? undefined : nextSort,
+                    page: undefined,
+                  });
                 }}
               >
                 {sortOptions.map(([val, label]) => (
@@ -421,7 +430,7 @@ export function PaymentsPage() {
 
         {/* Nội dung bảng */}
         {isLoading ? (
-          <Loading label="Đang tải dữ liệu sổ quỹ…" />
+          <TableSkeleton columns={columns.length} rows={6} label="Đang tải dữ liệu sổ quỹ…" />
         ) : isError ? (
           <QueryError error={error} retry={() => refetch()} />
         ) : compact ? (
@@ -435,7 +444,7 @@ export function PaymentsPage() {
                     border: '1px solid var(--border)',
                     borderRadius: '10px',
                     padding: '14px',
-                    background: 'white',
+                    background: 'var(--surface)',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '8px',
@@ -468,24 +477,21 @@ export function PaymentsPage() {
                     }}
                   >
                     <span
-                      style={{
-                        fontSize: '16px',
-                        fontWeight: 700,
-                        color: isIncome ? '#059669' : '#b42335',
-                      }}
+                      className={isIncome ? 'text-success' : 'text-danger'}
+                      style={{ fontSize: '16px', fontWeight: 700 }}
                     >
                       {Number(p.amount).toLocaleString('vi-VN')} đ
                     </span>
                     {renderMethodBadge(p.paymentMethod)}
                   </div>
                   <div
+                    className="text-muted"
                     style={{
                       display: 'flex',
                       justifyContent: 'space-between',
                       fontSize: '11px',
-                      color: '#64748b',
                       paddingTop: '6px',
-                      borderTop: '1px solid #f0f2f5',
+                      borderTop: '1px solid var(--border-light)',
                     }}
                   >
                     <span>{new Date(p.paidAt).toLocaleString('vi-VN')}</span>
@@ -501,6 +507,12 @@ export function PaymentsPage() {
             columns={columns}
             data={paymentsList}
             busy={isFetching}
+            emptyTitle={isFiltered ? 'Không có giao dịch khớp bộ lọc' : 'Chưa có giao dịch thu chi'}
+            emptyDescription={
+              isFiltered
+                ? 'Thử xóa bộ lọc hoặc đổi từ khóa tìm kiếm.'
+                : 'Giao dịch thu tiền hóa đơn hoặc chi trả nhà cung cấp sẽ hiển thị tại đây.'
+            }
           />
         )}
 
@@ -520,14 +532,14 @@ export function PaymentsPage() {
             <Button
               variant="secondary"
               disabled={page === 0 || isFetching}
-              onClick={() => setPage((p) => Math.max(0, p - 1))}
+              onClick={() => updateParams({ page: Math.max(0, page - 1) })}
             >
               Trang trước
             </Button>
             <Button
               variant="secondary"
               disabled={page >= totalPages - 1 || isFetching}
-              onClick={() => setPage((p) => p + 1)}
+              onClick={() => updateParams({ page: page + 1 })}
             >
               Trang sau
             </Button>

@@ -1,5 +1,7 @@
 package com.Group13_65CNTT.AutoGarage.estimate.service.impl;
 
+import com.Group13_65CNTT.AutoGarage.common.config.BillingProperties;
+import com.Group13_65CNTT.AutoGarage.common.util.TaxCalculator;
 import com.Group13_65CNTT.AutoGarage.common.util.RequestFingerprint;
 
 import com.Group13_65CNTT.AutoGarage.inventory.entity.Part;
@@ -65,6 +67,7 @@ public class EstimateServiceImpl implements EstimateService, EstimateApproval {
     private final PartRepository partRepository;
     private final com.Group13_65CNTT.AutoGarage.customer.repository.CustomerRepository customerRepository;
     private final PaginationPolicy pagination;
+    private final BillingProperties billingProperties;
     private final com.Group13_65CNTT.AutoGarage.common.security.CustomerScope customerScope;
     private final com.Group13_65CNTT.AutoGarage.identity.service.ObjectAccessService objectAccess;
 
@@ -150,6 +153,7 @@ public class EstimateServiceImpl implements EstimateService, EstimateApproval {
         BigDecimal subtotal = BigDecimal.ZERO;
         BigDecimal totalDiscount = BigDecimal.ZERO;
         BigDecimal totalTax = BigDecimal.ZERO;
+        BigDecimal vatRate = billingProperties.getVatRatePercent();
 
         int lineNo = 1;
         for (EstimateItemCreateRequest itemReq : request.getItems()) {
@@ -191,12 +195,14 @@ public class EstimateServiceImpl implements EstimateService, EstimateApproval {
             }
 
             BigDecimal discount = itemReq.getDiscountAmount() != null ? itemReq.getDiscountAmount() : BigDecimal.ZERO;
-            BigDecimal tax = itemReq.getTaxAmount() != null ? itemReq.getTaxAmount() : BigDecimal.ZERO;
             BigDecimal lineBase = item.getQuantity().multiply(item.getUnitPrice()).setScale(2, RoundingMode.HALF_UP);
+            // Tax always comes from the configured VAT rate; any client-sent tax amount is ignored.
+            BigDecimal tax = TaxCalculator.tax(lineBase.subtract(discount), vatRate);
             BigDecimal lineTotal = lineBase.subtract(discount).add(tax);
 
             item.setDiscountAmount(discount);
             item.setTaxAmount(tax);
+            item.setTaxRate(vatRate);
             item.setLineTotal(lineTotal);
             item.setApprovalStatus(ApprovalStatus.PENDING);
             item.setReservedQuantity(BigDecimal.ZERO);

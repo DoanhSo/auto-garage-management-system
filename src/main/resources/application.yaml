@@ -87,6 +87,13 @@ garage:
     max-page: ${PAGINATION_MAX_PAGE:100000}
   report:
     max-period: ${REPORT_MAX_PERIOD:366d}
+  billing:
+    vat-rate-percent: ${BILLING_VAT_RATE_PERCENT:8}
+    vietqr:
+      bank-bin: ${VIETQR_BANK_BIN:970422}
+      bank-name: ${VIETQR_BANK_NAME:MB Bank}
+      account-number: ${VIETQR_ACCOUNT_NUMBER:09639438720811}
+      account-name: ${VIETQR_ACCOUNT_NAME:}
   notification:
     worker-enabled: ${NOTIFICATION_WORKER_ENABLED:false}
     reminders-enabled: ${NOTIFICATION_REMINDERS_ENABLED:false}

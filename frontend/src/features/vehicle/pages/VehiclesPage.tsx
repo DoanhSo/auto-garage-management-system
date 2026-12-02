@@ -18,10 +18,10 @@ import { useToast } from '../../../app/providers/ToastProvider';
 import {
   Button,
   ConfirmDialog,
-  Loading,
   PageHeader,
   QueryError,
   StatusBadge,
+  TableSkeleton,
 } from '../../../shared/components/ui';
 import { DataTable } from '../../../shared/components/DataTable';
 import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
@@ -172,8 +172,9 @@ export function VehiclesPage() {
       {
         id: 'odometer',
         header: 'Số ODO',
+        meta: { align: 'right' },
         cell: ({ row }) => (
-          <div className="flex items-center gap-1">
+          <div className="flex items-center justify-end gap-1">
             <Gauge size={14} className="muted" />
             <span>{row.original.odometer.toLocaleString('vi-VN')} km</span>
           </div>
@@ -285,9 +286,7 @@ export function VehiclesPage() {
   return (
     <>
       <PageHeader
-        eyebrow="QUẢN LÝ PHƯƠNG TIỆN"
         title="Quản lý phương tiện"
-        description="Quản lý danh sách phương tiện, theo dõi số ODO, chuyển nhượng chủ sở hữu và tra cứu lịch sử sửa chữa."
         actions={
           canManage && (
             <Button ref={createTrigger} variant="primary" onClick={handleOpenCreate}>
@@ -319,7 +318,11 @@ export function VehiclesPage() {
         />
 
         {isLoading ? (
-          <Loading label="Đang tải danh sách phương tiện…" />
+          <TableSkeleton
+            columns={columns.length}
+            rows={6}
+            label="Đang tải danh sách phương tiện…"
+          />
         ) : isError ? (
           <QueryError error={error} retry={() => refetch()} />
         ) : compact ? (

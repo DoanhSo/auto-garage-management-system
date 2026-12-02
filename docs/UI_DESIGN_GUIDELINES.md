@@ -12,27 +12,32 @@ quy chuẩn bắt buộc cho code mới và phần UI được chỉnh sửa; t�
 - Design token và quy tắc layout nằm ở CSS dùng chung; không khai báo palette hoặc kích thước control riêng rải rác trong từng màn.
 - Các màn có thể khác nội dung và bố cục nghiệp vụ, nhưng cùng một loại thành phần phải có cùng hình thức và hành vi. Trang đăng nhập/đăng ký vẫn theo hệ thống nhận diện chung.
 
-## Hệ thống Design Token & Tương tác (Chuẩn `DESIGN.md` & Micro-interactions)
+## Hệ thống Design Token & Tương tác (Chuẩn `DESIGN.md` & Chuẩn UI mới)
 
-### Bảng màu & Typography cốt lõi (`frontend/src/styles.css`)
-| Vai trò | Giá trị / Token | Quy tắc sử dụng |
-| :--- | :--- | :--- |
-| **Nền trang / Nền card** | `#f6f8fb` / `#ffffff` | Không tự tạo nền gradient lòe loẹt hoặc dark-mode cục bộ lệch tông |
-| **Chữ chính / Chữ phụ** | `#172338` / `var(--muted)` (`#526278`) | Dùng `font-variant-numeric: tabular-nums` cho cột số tiền, số lượng, mã đơn, thời gian |
-| **Hành động chính (Primary)** | `var(--primary)` (`#245bdb`) | Chỉ 1 nút `variant="primary"` cho mỗi vùng hành động chính / mỗi bước của dialog |
-| **Viền & Phân tách** | `var(--border)` (`#e3e8f0`) | Ưu tiên khoảng trắng và 1 đường viền mảnh; không lồng card trong card trong modal |
-| **Cảnh báo phá hủy (Danger)** | `var(--danger)` (`#b42335`) | Chỉ dùng cho hành động xóa/hủy không thể hoàn tác và thông báo lỗi |
-| **Focus ring** | `outline: 3px solid #93b4ff` / `box-shadow: 0 0 0 3px #245bdb16` | Luôn giữ rõ cho điều hướng bàn phím (`:focus-visible`), không `outline: none` mà thiếu thay thế |
+### Bảng màu, Dark Mode & Mật độ (`frontend/src/styles/tokens.css` & `styles.css`)
+Toàn bộ token giao diện nằm tập trung trong `frontend/src/styles/tokens.css` (import đầu `styles.css`), hỗ trợ cả Light mode (`:root`) và Dark mode thật (`[data-theme='dark']`, `.dark`) qua `ThemeProvider` (lưu `localStorage('autogarage.theme')`, khởi tạo sớm tại `index.html` để chống nháy trắng):
+
+| Vai trò | Light (`:root`) | Dark (`[data-theme='dark']`) | Quy tắc sử dụng |
+| :--- | :--- | :--- | :--- |
+| **Nền trang / Nền bề mặt** | `--bg: #f6f8fb` / `--surface: #ffffff` | `--bg: #0f172a` / `--surface: #162033` | Không tự tạo nền gradient lòe loẹt hoặc dùng mã hex cứng trong `.tsx` |
+| **Chữ chính / Chữ phụ** | `--text: #172338` / `--text-muted: #526278` | `--text: #f1f5f9` / `--text-muted: #94a3b8` | Tương phản ≥ 4.5:1 chữ thường, ≥ 3:1 icon/chữ lớn; số/tiền dùng `.num-col` (`tabular-nums`) |
+| **Hành động chính (Primary)** | `--primary: #245bdb` | `--primary: #60a5fa` | Chỉ 1 nút `variant="primary"` cho mỗi vùng hành động chính / mỗi bước dialog |
+| **Ngữ nghĩa trạng thái** | `--success`, `--warning`, `--danger`, `--info` (+ `-bg`) | Tương phản kiểm chuẩn trên nền tối | Dùng class semantic (`.text-success`, `.text-danger`, `.bg-*-soft`) thay style inline |
+| **Viền & Phân tách** | `--border: #e3e8f0` / `--border-strong: #cbd5e1` | `--border: #2a374d` / `--border-strong: #3b4b66` | Ưu tiên khoảng trắng và viền mảnh; không lồng card trong card |
+| **Focus ring** | `--focus-ring: #93b4ff` | `--focus-ring: #93c5fd` | Áp dụng thống nhất cho `button`, `a`, `input`, `select`, `textarea` (`:focus-visible`) |
+| **Mật độ theo chiều cao** | `--control-h: 36px` (`32px` khi `max-height: 760px`) | Tự động kế thừa | Co chiều cao control trên laptop màn thấp; tự nới ≥ `44px` trên `@media (pointer: coarse)` |
 
 ### Chuyển động & Vi tương tác (Nguyên tắc Emil Kowalski)
-- **Tốc độ phản hồi tức thì:** Mọi chuyển động đóng/mở dialog, popover, hover hoặc đổi bước chỉ dùng `150ms–200ms` với `cubic-bezier(0.16, 1, 0.3, 1)` hoặc `ease-out`. Không dùng animation chậm (`>300ms`), nảy quá đà (spring bounce) hoặc hiệu ứng trang trí gây trễ thao tác của lễ tân/kỹ thuật viên.
-- **Không dịch chuyển bố cục (Zero Layout Shift):** Khi nút chuyển sang trạng thái `pending` (hiện spinner) hoặc khi hiển thị lỗi/gợi ý cạnh trường, kích thước nút và vị trí các cột không được nhảy làm lệch khung bấm.
-- **Tôn trọng `prefers-reduced-motion`:** Tắt hoặc giảm tối thiểu thời gian chuyển động khi hệ điều hành bật chế độ giảm chuyển động.
+- **Tốc độ phản hồi tức thì:** Chỉ animate `transform` và `opacity` (hoặc `background-color`/`border-color` đơn lẻ) trong `150ms–200ms` với `cubic-bezier(0.16, 1, 0.3, 1)` hoặc `ease-out`; không dùng `transition-all`. Không dùng animation chậm (`>300ms`) hay spring bounce gây trễ thao tác.
+- **Không dịch chuyển bố cục (Zero Layout Shift):** Khi nút chuyển sang `pending` hoặc hiện lỗi cạnh trường, vị trí cột/nút không được nhảy.
+- **Tôn trọng `prefers-reduced-motion`:** Giảm thiểu chuyển động và tắt hiệu ứng shimmer skeleton khi người dùng bật chế độ giảm chuyển động.
 
-### Quy tắc chống "AI Slop" (Nguyên tắc Impeccable)
-- **Không lạm dụng trang trí rập khuôn của AI:** Không tự ý thêm icon vô nghĩa vào mọi label của form, không dùng bóng đổ dày (`box-shadow` nặng), viền tím/xanh neon, hay badge cầu vồng.
-- **Nhịp điệu & Căn hàng thị giác (Optical Alignment):** Trong lưới 2 cột `repeat(2, minmax(0, 1fr))`, đỉnh của các input trên cùng một hàng phải thẳng tuyệt đối; nếu một trường có `hint` dài hơn trường bên cạnh, chiều cao hàng tự cân bằng mà không làm lệch vị trí input.
-- **Đầy đủ 4 trạng thái dữ liệu:** Mọi danh sách/bảng và vùng tra cứu đều phải có đủ 4 trạng thái dùng component chung: `Loading`, `Empty` (kèm hướng dẫn hành động tiếp theo), `QueryError` (kèm nút thử lại) và `Data`.
+### Quy tắc chống "AI Slop" & Tối giản khung Chrome
+- **Khung điều hướng (`AppShell`) yên lặng:** Topbar chỉ giữ các nút hành động cần thiết (chuyển Light/Dark, Chuông thông báo, Đăng xuất); không lặp nút "Trang chủ", không lặp tên người dùng nếu đã hiển thị ở sidebar footer, không hiển thị badge/pill thời gian giả lập không từ dữ liệu thật.
+- **Tiêu đề trang (`PageHeader`) gọn:** `description` và `eyebrow` là tùy chọn; không thêm dòng mô tả lặp lại nguyên văn tiêu đề trang; không nhồi icon vuông tô màu ở mọi dòng.
+- **Dải chỉ số (`MetricGrid`):** Hiển thị dạng dải mỏng (`.metric-strip`) để bảng dữ liệu chính luôn nằm ngay trong khung nhìn laptop ~700px.
+- **Đầy đủ trạng thái dữ liệu:** Dùng `TableSkeleton` khi tải lần đầu, giữ dữ liệu cũ (`busy`) khi lọc/phân trang, dùng `QueryError` (kèm nút "Thử lại") khi lỗi và `Empty` (kèm hướng dẫn hành động tiếp theo) khi rỗng thật. Bộ lọc/phân trang chính đồng bộ lên URL (`useTableSearchParams` / `useUrlTab`).
+- **Nhịp điệu & Căn hàng:** Trong lưới 2 cột `repeat(2, minmax(0, 1fr))`, đỉnh input thẳng hàng; cột tiền/số lượng trong bảng căn phải (`.num-col` / `meta: { align: 'right' }`).
 
 ## Quy chuẩn nội dung, ngôn ngữ và đặt tên hướng người dùng
 
@@ -65,8 +70,8 @@ quy chuẩn bắt buộc cho code mới và phần UI được chỉnh sửa; t�
 
 ## Component dùng chung
 
-- Tái sử dụng `frontend/src/shared/components/ui.tsx`, `DataTable.tsx` và các thành phần chung hiện có trước khi tạo component mới.
-- Dùng chung `Button`, `Field`, `PasswordInput`, `FormError`, trạng thái loading/empty/error, badge, bảng và phân trang. Không tự dựng lại mỗi loại ở từng feature.
+- Tái sử dụng `frontend/src/shared/components/ui.tsx`, `DataTable.tsx`, `MetricGrid.tsx` và các thành phần chung hiện có trước khi tạo component mới.
+- Dùng chung `Button`, `Field`, `PasswordInput`, `FormError`, `TableSkeleton`, `QueryError`, `Empty`, `Badge`, bảng và phân trang. Không tự dựng lại mỗi loại ở từng feature.
 - Form thêm/sửa dùng `Modal` hoặc `Sheet` với `placement="center"`. Không bỏ `placement` rồi vô tình dùng chế độ `side` mặc định cho form CRUD.
 - Xóa dùng `ConfirmDialog` hoặc `ConfirmModal` với biến thể danger; không dùng `window.confirm`, drawer hoặc modal tự dựng riêng cho từng màn.
 - Khi thiếu khả năng cần thiết, bổ sung prop/variant hoặc component chung có mục đích rõ ràng. Không copy component rồi thay màu/khoảng cách cho riêng một trang.
@@ -125,6 +130,7 @@ quy chuẩn bắt buộc cho code mới và phần UI được chỉnh sửa; t�
   - [ ] Label, required, hint, readonly, disabled và lỗi dễ phân biệt.
   - [ ] Hàng nút đúng thứ tự; pending chặn gửi trùng; lỗi giữ dữ liệu; thành công chỉ sau phản hồi server.
   - [ ] Focus, Tab, Escape (khi được phép), trả focus và cảnh báo dữ liệu chưa lưu hoạt động đúng.
-  - [ ] Không có CSS riêng ghi đè để che lỗi của component dùng chung.
+  - [ ] Không có CSS riêng ghi đè để che lỗi của component dùng chung; không dùng mã màu hex cứng trong `.tsx`.
+  - [ ] Đã kiểm tra Light + Dark mode, màn laptop thấp (~700px), mobile 375px và zoom 200%; đảm bảo đủ `TableSkeleton` / `QueryError` / `Empty`.
 - Kiểm tra form thêm, sửa, xóa trên desktop và mobile; thêm màn hình thấp/zoom và trường hợp nhiều lỗi validation khi layout có thay đổi.
 - Chạy lint/typecheck/build và test phù hợp với thay đổi component/hành vi. Chỉnh riêng tài liệu không yêu cầu chạy lại bộ test ứng dụng.

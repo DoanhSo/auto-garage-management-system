@@ -60,6 +60,10 @@ public class EstimateItem {
     @Builder.Default
     private BigDecimal taxAmount = BigDecimal.ZERO;
 
+    /** VAT percent applied to this line; null for lines created before the single VAT rate. */
+    @Column(name = "tax_rate", precision = 5, scale = 2)
+    private BigDecimal taxRate;
+
     @Column(name = "line_total", nullable = false, precision = 18, scale = 2)
     private BigDecimal lineTotal;
 

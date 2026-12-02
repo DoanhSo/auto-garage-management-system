@@ -34,3 +34,5 @@
 | 2026-11 | [Sửa lỗi sau rà soát commit 7fd0865](2026-11-review-7fd0865-fixes.md) | converged | Nút Vào ca/Ra ca chưa xác minh trên trình duyệt |
 | 2026-11 | [Hiển thị trạng thái tài khoản đăng nhập của nhân viên và khách hàng](2026-11-account-status-visibility.md) | partial | Chưa xác minh trên trình duyệt; chưa có luồng lễ tân mời/tạo tài khoản cho khách |
 | 2026-11 | [Lễ tân tạo hoặc nối tài khoản cho khách có sẵn](2026-11-customer-account-linking.md) | partial | Chưa xác minh trên trình duyệt; chưa bật xác thực email để tự nối |
+| 2026-11 | [Báo cáo tổng kết dự án](2026-11-bao-cao-tong-ket-du-an.md) | done (chưa /converge) | Step 5 chưa làm: chưa có ảnh chụp màn hình thật; chưa điền tên thành viên trên trang bìa |
+| 2026-11 | [Cổng 5173, chụp ảnh đính kèm, VAT 8%, mã VietQR](2026-11-port-camera-vat-vietqr.md) | done (chưa /converge) | Chưa thử chụp ảnh và quét QR trên thiết bị thật (AC-5, AC-13); .env người dùng còn FRONTEND_PORT=3000 |
