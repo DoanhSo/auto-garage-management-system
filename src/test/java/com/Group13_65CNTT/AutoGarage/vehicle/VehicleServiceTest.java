@@ -3,7 +3,8 @@ package com.Group13_65CNTT.AutoGarage.vehicle;
 import com.Group13_65CNTT.AutoGarage.customer.entity.Customer;
 import com.Group13_65CNTT.AutoGarage.customer.repository.CustomerRepository;
 import com.Group13_65CNTT.AutoGarage.shared.exception.BusinessRuleException;
-import com.Group13_65CNTT.AutoGarage.shared.exception.ConflictException;
+import com.Group13_65CNTT.AutoGarage.common.enums.ResponseCode;
+import com.Group13_65CNTT.AutoGarage.common.exception.BusinessException;
 import com.Group13_65CNTT.AutoGarage.vehicle.dto.CreateVehicleRequest;
 import com.Group13_65CNTT.AutoGarage.vehicle.dto.TransferOwnershipRequest;
 import com.Group13_65CNTT.AutoGarage.vehicle.dto.UpdateVehicleRequest;
@@ -29,6 +30,13 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class VehicleServiceTest {
+    @Mock private com.Group13_65CNTT.AutoGarage.vehicle.repository.VehicleTimelineRepository timelineRepository;
+    @Mock private com.Group13_65CNTT.AutoGarage.common.security.CurrentUserProvider currentUser;
+    @Spy private com.Group13_65CNTT.AutoGarage.vehicle.mapper.VehicleHistoryMapper historyMapper =
+        org.mapstruct.factory.Mappers.getMapper(com.Group13_65CNTT.AutoGarage.vehicle.mapper.VehicleHistoryMapper.class);
+    @Spy private com.Group13_65CNTT.AutoGarage.reception.mapper.VehicleCheckMapper checkMapper =
+        new com.Group13_65CNTT.AutoGarage.reception.mapper.VehicleCheckMapper();
+    @Mock private com.Group13_65CNTT.AutoGarage.common.security.CustomerScope customerScope;
 
     @Mock
     private VehicleRepository vehicleRepository;
@@ -47,6 +55,7 @@ class VehicleServiceTest {
 
     @BeforeEach
     void setUp() {
+        lenient().when(currentUser.role()).thenReturn(com.Group13_65CNTT.AutoGarage.common.enums.Role.RECEPTIONIST);
         owner = new Customer();
         owner.setId(10L);
         owner.setFullName("Tran Van Chu Xe");
@@ -61,10 +70,32 @@ class VehicleServiceTest {
     }
 
     @Test
+    void customerVehicleSearchBindsOwnScope() {
+        when(customerScope.customerIdForQuery(null)).thenReturn(10L);
+        when(vehicleRepository.searchVehicles(10L, null, true)).thenReturn(java.util.List.of());
+        assertTrue(vehicleService.searchVehicles(null, null, true).isEmpty());
+        verify(vehicleRepository).searchVehicles(10L, null, true);
+    }
+
+    @Test
+    void forbiddenVehicleIsNotReturned() {
+        doThrow(new com.Group13_65CNTT.AutoGarage.common.exception.BusinessException(
+                com.Group13_65CNTT.AutoGarage.common.enums.ResponseCode.FORBIDDEN))
+                .when(customerScope).requireResource(com.Group13_65CNTT.AutoGarage.common.enums.AccessResource.VEHICLE, 100L);
+        Vehicle vehicle = new Vehicle();
+        vehicle.setId(100L);
+        vehicle.setCustomerId(10L);
+        when(vehicleRepository.findById(100L)).thenReturn(Optional.of(vehicle));
+        assertThrows(com.Group13_65CNTT.AutoGarage.common.exception.BusinessException.class,
+                () -> vehicleService.getVehicleById(100L));
+        verifyNoInteractions(customerRepository);
+    }
+
+    @Test
     @DisplayName("TV2-02: Tạo phương tiện thành công và chuẩn hóa biển số")
     void testCreateVehicle_Success() {
         when(customerRepository.findById(10L)).thenReturn(Optional.of(owner));
-        when(vehicleRepository.existsByLicensePlate("51F12345")).thenReturn(false);
+        when(vehicleRepository.existsByLicensePlate("51F-123.45")).thenReturn(false);
         when(vehicleRepository.save(any(Vehicle.class))).thenAnswer(invocation -> {
             Vehicle v = invocation.getArgument(0);
             v.setId(100L);
@@ -75,7 +106,7 @@ class VehicleServiceTest {
 
         assertNotNull(response);
         assertEquals(100L, response.getId());
-        assertEquals("51F12345", response.getLicensePlate());
+        assertEquals("51F-123.45", response.getLicensePlate());
         assertEquals("Tran Van Chu Xe", response.getCustomerName());
         verify(vehicleRepository, times(1)).save(any(Vehicle.class));
     }
@@ -84,9 +115,10 @@ class VehicleServiceTest {
     @DisplayName("TV2-02: Báo lỗi khi biển số xe đã tồn tại")
     void testCreateVehicle_DuplicatePlate() {
         when(customerRepository.findById(10L)).thenReturn(Optional.of(owner));
-        when(vehicleRepository.existsByLicensePlate("51F12345")).thenReturn(true);
+        when(vehicleRepository.existsByLicensePlate("51F-123.45")).thenReturn(true);
 
-        ConflictException ex = assertThrows(ConflictException.class, () -> vehicleService.createVehicle(createReq));
+        BusinessException ex = assertThrows(BusinessException.class, () -> vehicleService.createVehicle(createReq));
+        assertEquals(ResponseCode.VEHICLE_PLATE_DUPLICATE, ex.getResponseCode());
         assertTrue(ex.getMessage().contains("đã tồn tại"));
         verify(vehicleRepository, never()).save(any());
     }
@@ -102,7 +134,7 @@ class VehicleServiceTest {
         existing.setModel("Corolla Cross");
         existing.setOdometer(20000);
 
-        when(vehicleRepository.findById(100L)).thenReturn(Optional.of(existing));
+        when(vehicleRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(existing));
 
         UpdateVehicleRequest updateReq = new UpdateVehicleRequest();
         updateReq.setLicensePlate("51F12345");
@@ -112,6 +144,33 @@ class VehicleServiceTest {
 
         BusinessRuleException ex = assertThrows(BusinessRuleException.class, () -> vehicleService.updateVehicle(100L, updateReq));
         assertTrue(ex.getMessage().contains("không được nhỏ hơn"));
+    }
+
+    @Test
+    @DisplayName("TV2-02: Cập nhật phương tiện giữ nguyên biển số có định dạng khi request không truyền hoặc truyền cùng biển")
+    void testUpdateVehicle_PreservesFormattedPlate() {
+        Vehicle existing = new Vehicle();
+        existing.setId(100L);
+        existing.setCustomerId(10L);
+        existing.setLicensePlate("14A-567.89");
+        existing.setBrand("Toyota");
+        existing.setModel("Corolla Cross");
+        existing.setOdometer(20000);
+
+        when(vehicleRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(existing));
+        when(customerRepository.findById(10L)).thenReturn(Optional.of(owner));
+        when(vehicleRepository.save(any(Vehicle.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        UpdateVehicleRequest updateReq = new UpdateVehicleRequest();
+        updateReq.setBrand("Toyota");
+        updateReq.setModel("Corolla Cross Updated");
+        updateReq.setOdometer(25000);
+
+        VehicleResponse response = vehicleService.updateVehicle(100L, updateReq);
+        assertNotNull(response);
+        assertEquals("14A-567.89", response.getLicensePlate());
+        assertEquals("Corolla Cross Updated", response.getModel());
+        assertEquals(25000, response.getOdometer());
     }
 
     @Test
@@ -127,7 +186,7 @@ class VehicleServiceTest {
         newOwner.setFullName("Le Thi Chu Moi");
         newOwner.setPhone("0988888888");
 
-        when(vehicleRepository.findById(100L)).thenReturn(Optional.of(existing));
+        when(vehicleRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(existing));
         when(customerRepository.findById(20L)).thenReturn(Optional.of(newOwner));
         when(vehicleRepository.save(any(Vehicle.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -151,7 +210,7 @@ class VehicleServiceTest {
         existing.setId(100L);
         existing.setCustomerId(10L);
 
-        when(vehicleRepository.findById(100L)).thenReturn(Optional.of(existing));
+        when(vehicleRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(existing));
         when(customerRepository.findById(10L)).thenReturn(Optional.of(owner));
 
         TransferOwnershipRequest transferReq = new TransferOwnershipRequest();
@@ -180,7 +239,7 @@ class VehicleServiceTest {
 
         assertNotNull(timeline);
         assertEquals(100L, timeline.getVehicleId());
-        assertEquals("51F12345", timeline.getLicensePlate());
+        assertEquals("51F-123.45", timeline.getLicensePlate());
         assertEquals("Tran Van Chu Xe", timeline.getCurrentCustomerName());
     }
 
@@ -193,9 +252,46 @@ class VehicleServiceTest {
 
         when(vehicleRepository.findById(100L)).thenReturn(Optional.of(existing));
 
-        BusinessRuleException ex = assertThrows(BusinessRuleException.class, () ->
-                vehicleService.getVehicleTimeline(100L, 999L, "CUSTOMER"));
+        doThrow(new BusinessException(ResponseCode.FORBIDDEN)).when(customerScope)
+                .requireResource(com.Group13_65CNTT.AutoGarage.common.enums.AccessResource.VEHICLE, 100L);
+        assertEquals(ResponseCode.FORBIDDEN, assertThrows(BusinessException.class, () ->
+                vehicleService.getVehicleTimeline(100L, 999L, "ADMIN")).getResponseCode());
+    }
 
-        assertTrue(ex.getMessage().contains("không có quyền truy cập"));
+    @Test
+    void activateVehicle_reopensVehicleOfActiveOwner() {
+        Vehicle vehicle = new Vehicle();
+        vehicle.setId(5L);
+        vehicle.setCustomerId(9L);
+        vehicle.setIsActive(false);
+        Customer owner = new Customer();
+        owner.setId(9L);
+        owner.setFullName("Nguyen Van An");
+        owner.setIsActive(true);
+        when(vehicleRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(vehicle));
+        when(customerRepository.findById(9L)).thenReturn(Optional.of(owner));
+        when(vehicleRepository.save(any(Vehicle.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        VehicleResponse response = vehicleService.activateVehicle(5L);
+
+        assertTrue(vehicle.getIsActive());
+        assertEquals("Nguyen Van An", response.getCustomerName());
+    }
+
+    @Test
+    void activateVehicle_rejectsWhenOwnerIsInactive() {
+        Vehicle vehicle = new Vehicle();
+        vehicle.setId(5L);
+        vehicle.setCustomerId(9L);
+        vehicle.setIsActive(false);
+        Customer owner = new Customer();
+        owner.setId(9L);
+        owner.setIsActive(false);
+        when(vehicleRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(vehicle));
+        when(customerRepository.findById(9L)).thenReturn(Optional.of(owner));
+
+        assertThrows(BusinessRuleException.class, () -> vehicleService.activateVehicle(5L));
+        assertFalse(vehicle.getIsActive());
+        verify(vehicleRepository, never()).save(any());
     }
 }

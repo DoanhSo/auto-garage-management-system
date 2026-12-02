@@ -8,6 +8,13 @@ const messages: Record<number, string> = {
   2006: 'Không thể khóa hoặc hạ quyền quản trị viên hoạt động cuối cùng.',
   2007: 'Mật khẩu chưa đáp ứng chính sách hiện tại.',
   2010: 'Dữ liệu đang được xử lý. Vui lòng tải lại trước khi thao tác.',
+  2013: 'Tệp hoặc yêu cầu vượt quá dung lượng cho phép. Hãy chọn tệp nhỏ hơn.',
+  2014: 'Số điện thoại đã thuộc về một khách hàng khác. Hãy chọn hồ sơ có sẵn.',
+  2015: 'Biển số đã có trên hệ thống. Hãy chọn xe có sẵn hoặc chuyển chủ ở màn Phương tiện.',
+  2016: 'Hãy chọn khách hàng có sẵn hoặc nhập khách hàng mới.',
+  2017: 'Hãy chọn xe có sẵn hoặc nhập xe mới.',
+  2018: 'Xe đã chọn không thuộc khách hàng này.',
+  2019: 'Khoang đã có lịch trong khung giờ này. Hãy chọn khoang khác hoặc đổi giờ.',
   3001: 'Phiên đăng nhập không còn hợp lệ.',
   3002: 'Bạn không có quyền thực hiện thao tác này.',
   3003: 'Phiên đăng nhập đã hết hạn hoặc bị thu hồi.',
@@ -23,11 +30,13 @@ export class ApiError extends Error {
     public readonly code: number,
     public readonly fields: Record<string, string> = {},
     public readonly uncertain = false,
+    public readonly detail?: string,
   ) {
     super(
       uncertain
         ? 'Chưa xác nhận được kết quả trên máy chủ. Kiểm tra trạng thái trước khi gửi lại.'
-        : (messages[code] ??
+        : (detail ??
+            messages[code] ??
             (status === 0
               ? 'Không kết nối được máy chủ. Kiểm tra mạng và thử lại.'
               : 'Không thể xử lý yêu cầu. Vui lòng thử lại.')),

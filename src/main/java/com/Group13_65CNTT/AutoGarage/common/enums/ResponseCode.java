@@ -38,6 +38,38 @@ public enum ResponseCode {
             2012,
             "Configured bootstrap account is not an active administrator",
             HttpStatus.CONFLICT),
+    UPLOAD_TOO_LARGE(2013, "Upload exceeds the configured size limit", HttpStatus.PAYLOAD_TOO_LARGE),
+    CUSTOMER_PHONE_DUPLICATE(
+            2014, "Phone number already belongs to another customer", HttpStatus.CONFLICT),
+    VEHICLE_PLATE_DUPLICATE(2015, "License plate already exists", HttpStatus.CONFLICT),
+    BOOKING_CUSTOMER_SOURCE_INVALID(
+            2016, "Provide exactly one of customerId or newCustomer", HttpStatus.BAD_REQUEST),
+    BOOKING_VEHICLE_SOURCE_INVALID(
+            2017, "Provide exactly one of vehicleId or newVehicle", HttpStatus.BAD_REQUEST),
+    BOOKING_VEHICLE_OWNER_MISMATCH(
+            2018, "Vehicle does not belong to the selected customer", HttpStatus.BAD_REQUEST),
+    BAY_UNAVAILABLE(
+            2019, "Service bay is already reserved for the requested period", HttpStatus.CONFLICT),
+    QC_INSPECTOR_NOT_ASSIGNED(
+            2020, "Repair order has no active QC inspector assigned", HttpStatus.CONFLICT),
+    QC_INSPECTOR_INVALID(
+            2021, "Assigned QC inspector cannot perform this inspection", HttpStatus.CONFLICT),
+    HANDOVER_BLOCKED(
+            2022, "Handover is not allowed in the current state", HttpStatus.CONFLICT),
+    INVOICE_BLOCKED(
+            2023, "Invoice cannot be issued in the current state", HttpStatus.CONFLICT),
+    INVENTORY_ISSUE_BLOCKED(
+            2024, "Stock cannot be issued in the current state", HttpStatus.CONFLICT),
+    PAYMENT_BLOCKED(
+            2025, "Payment cannot be recorded in the current state", HttpStatus.CONFLICT),
+    WORK_START_BLOCKED(
+            2026, "Work cannot be started in the current state", HttpStatus.CONFLICT),
+    WARRANTY_BLOCKED(
+            2027, "Warranty cannot be changed in the current state", HttpStatus.CONFLICT),
+    PARTS_PENDING_ISSUE(
+            2028, "Reserved parts of the order have not been issued", HttpStatus.CONFLICT),
+    PAYMENT_QR_NOT_CONFIGURED(
+            2029, "The VietQR receiving account is not configured", HttpStatus.CONFLICT),
     UNAUTHORIZED(3001, "A valid bearer token is required", HttpStatus.UNAUTHORIZED),
     FORBIDDEN(3002, "You do not have permission for this operation", HttpStatus.FORBIDDEN),
     INVALID_TOKEN(3003, "A valid bearer token is required", HttpStatus.UNAUTHORIZED),

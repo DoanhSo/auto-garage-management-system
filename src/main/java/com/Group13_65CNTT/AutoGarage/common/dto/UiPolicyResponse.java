@@ -14,4 +14,5 @@ public class UiPolicyResponse {
     private final int paginationMaxPage;
     private final long reportMaxPeriodSeconds;
     private final String garageTimeZone;
+    private final java.math.BigDecimal vatRatePercent;
 }

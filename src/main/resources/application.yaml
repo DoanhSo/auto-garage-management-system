@@ -1,6 +1,10 @@
 spring:
   application:
     name: AutoGarage
+  servlet:
+    multipart:
+      max-file-size: ${garage.workshop.max-attachment-bytes}B
+      max-request-size: ${garage.workshop.max-upload-request-bytes}B
   datasource:
     url: ${DB_URL}
     username: ${DB_USERNAME}
@@ -42,6 +46,14 @@ springdoc:
     enabled: ${OPENAPI_ENABLED:false}
 
 security:
+  keycloak-admin:
+    enabled: ${KEYCLOAK_ADMIN_ENABLED:true}
+    server-url: ${KEYCLOAK_ADMIN_SERVER_URL:}
+    realm: ${KEYCLOAK_ADMIN_REALM:}
+    username: ${KEYCLOAK_ADMIN_USERNAME:}
+    password: ${KEYCLOAK_ADMIN_PASSWORD:}
+    connect-timeout: ${KEYCLOAK_ADMIN_CONNECT_TIMEOUT:5s}
+    request-timeout: ${KEYCLOAK_ADMIN_REQUEST_TIMEOUT:10s}
   auth:
     issuer: ${KEYCLOAK_ISSUER_URI}
     audience: ${AUTH_JWT_AUDIENCE}
@@ -49,6 +61,11 @@ security:
     clock-skew: ${AUTH_JWT_CLOCK_SKEW:0s}
     allowed-origins: ${AUTH_CORS_ORIGINS:}
     cors-max-age: ${AUTH_CORS_MAX_AGE:1h}
+  browser-session:
+    token-uri: ${KEYCLOAK_TOKEN_URI:${security.auth.issuer}/protocol/openid-connect/token}
+    client-id: ${KEYCLOAK_BROWSER_CLIENT_ID:autogarage-frontend}
+    request-timeout: ${AUTH_SESSION_REQUEST_TIMEOUT:10s}
+    secure-cookie: ${AUTH_SESSION_COOKIE_SECURE:true}
   password:
     min-length: ${AUTH_PASSWORD_MIN_LENGTH:12}
   bootstrap:
@@ -58,12 +75,25 @@ security:
     identity-id: ${AUTH_BOOTSTRAP_IDENTITY_ID:}
 
 garage:
+  workshop:
+    attachment-directory: ${WORKSHOP_ATTACHMENT_DIRECTORY:data/attachments}
+    default-service-minutes: ${WORKSHOP_DEFAULT_SERVICE_MINUTES:60}
+    max-attachment-bytes: ${WORKSHOP_MAX_ATTACHMENT_BYTES:15728640}
+    max-upload-request-bytes: ${WORKSHOP_MAX_UPLOAD_REQUEST_BYTES:16777216}
+    reservation-hold: ${WORKSHOP_RESERVATION_HOLD:30m}
   pagination:
     default-size: ${PAGINATION_DEFAULT_SIZE:20}
     max-size: ${PAGINATION_MAX_SIZE:100}
     max-page: ${PAGINATION_MAX_PAGE:100000}
   report:
     max-period: ${REPORT_MAX_PERIOD:366d}
+  billing:
+    vat-rate-percent: ${BILLING_VAT_RATE_PERCENT:8}
+    vietqr:
+      bank-bin: ${VIETQR_BANK_BIN:970422}
+      bank-name: ${VIETQR_BANK_NAME:MB Bank}
+      account-number: ${VIETQR_ACCOUNT_NUMBER:09639438720811}
+      account-name: ${VIETQR_ACCOUNT_NAME:}
   notification:
     worker-enabled: ${NOTIFICATION_WORKER_ENABLED:false}
     reminders-enabled: ${NOTIFICATION_REMINDERS_ENABLED:false}

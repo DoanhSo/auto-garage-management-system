@@ -6,6 +6,12 @@ import java.time.Instant;
 public class CheckInVehicleResponse {
 
     private Long repairOrderId;
+    private String orderCode;
+    private String status;
+    public String getOrderCode() { return orderCode; }
+    public void setOrderCode(String orderCode) { this.orderCode = orderCode; }
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
     private Long bookingId;
     private Long customerId;
     private String customerName;
@@ -18,6 +24,8 @@ public class CheckInVehicleResponse {
     private String customerComplaint;
     private Long receivedBy;
     private Instant receivedAt;
+    private Long diagnosticTechnicianId;
+    private Long serviceBayId;
 
     public Long getRepairOrderId() {
         return repairOrderId;
@@ -113,6 +121,22 @@ public class CheckInVehicleResponse {
 
     public void setReceivedBy(Long receivedBy) {
         this.receivedBy = receivedBy;
+    }
+
+    public Long getDiagnosticTechnicianId() {
+        return diagnosticTechnicianId;
+    }
+
+    public void setDiagnosticTechnicianId(Long diagnosticTechnicianId) {
+        this.diagnosticTechnicianId = diagnosticTechnicianId;
+    }
+
+    public Long getServiceBayId() {
+        return serviceBayId;
+    }
+
+    public void setServiceBayId(Long serviceBayId) {
+        this.serviceBayId = serviceBayId;
     }
 
     public Instant getReceivedAt() {

@@ -21,7 +21,6 @@ import {
 } from '../../../shared/components/ui';
 import { roles, roleLabels, type UiPolicy, type User } from '../../../shared/types/contracts';
 import { useUnsavedChangesGuard } from '../../../shared/hooks/useUnsavedChangesGuard';
-import { passwordRequirement } from '../../auth/schemas/authSchemas';
 import { usersApi } from '../api/usersApi';
 import { useCreateUserMutation, useUpdateUserMutation, useUserQuery } from '../hooks/useUsers';
 import { userDefaults, userFormSchema, type UserFormValues } from '../schemas/userSchema';
@@ -33,7 +32,7 @@ function UserForm({
   onRequestClose,
 }: {
   existing?: User;
-  policy: UiPolicy;
+  policy?: UiPolicy;
   onSaved: () => void;
   onRequestClose: (handler: () => void) => void;
 }) {
@@ -53,7 +52,7 @@ function UserForm({
     getValues,
     formState: { errors, isDirty },
   } = useForm<UserFormValues>({
-    resolver: zodResolver(userFormSchema(policy, !existing)),
+    resolver: zodResolver(userFormSchema(policy)),
     mode: 'onBlur',
     defaultValues: userDefaults(existing),
   });
@@ -88,7 +87,7 @@ function UserForm({
         : await create.mutateAsync({
             ...body,
             username: values.username.toLowerCase(),
-            password: values.password,
+            ...(values.password.trim() ? { password: values.password.trim() } : {}),
           });
       reset(userDefaults(result));
       setConfirmSelf(null);
@@ -176,35 +175,29 @@ function UserForm({
             ))}
           </select>
         </Field>
-        {existing && (
+        {existing ? (
           <label className="checkbox-field">
             <input type="checkbox" {...register('active')} disabled={busy} />
             <span>Cho phép tài khoản hoạt động</span>
           </label>
-        )}
-        {!existing && (
+        ) : (
           <>
-            <div className="form-section-label">BẢO MẬT</div>
             <Field
-              label="Mật khẩu"
-              required
-              hint={passwordRequirement(policy)}
+              label="Mật khẩu khởi tạo"
               error={errors.password?.message}
+              hint={`Không bắt buộc, tối thiểu ${policy?.passwordMinLength ?? 12} ký tự. Để trống để dùng mật khẩu khởi tạo mặc định.`}
             >
               <PasswordInput
                 {...register('password')}
-                title={passwordRequirement(policy)}
-                autoComplete="new-password"
                 disabled={busy}
+                autoComplete="new-password"
+                placeholder={`Tối thiểu ${policy?.passwordMinLength ?? 12} ký tự`}
               />
             </Field>
-            <Field label="Xác nhận mật khẩu" required error={errors.confirmPassword?.message}>
-              <PasswordInput
-                {...register('confirmPassword')}
-                autoComplete="new-password"
-                disabled={busy}
-              />
-            </Field>
+            <p className="field-hint">
+              Tài khoản nhân viên (Quản trị viên, Lễ tân, Thủ kho, Kỹ thuật viên) do Quản trị viên
+              cấp phát và đồng bộ tự động.
+            </p>
           </>
         )}
         <FormError message={errors.root?.server?.message} />
@@ -296,7 +289,7 @@ export function UserEditor({
   onRestoreFocus,
 }: {
   id: 'new' | string;
-  policy: UiPolicy;
+  policy?: UiPolicy;
   onClose: () => void;
   onRestoreFocus: () => void;
 }) {
@@ -308,6 +301,7 @@ export function UserEditor({
     <Sheet
       open
       placement="center"
+      size="lg"
       title={id === 'new' ? 'Thêm tài khoản' : 'Sửa tài khoản'}
       description={
         id === 'new'

@@ -40,3 +40,20 @@ frontend/playwright-report/
 frontend/test-results/
 frontend/.cache/
 frontend/output/playwright/
+frontend/.playwright-cli/
+.playwright-cli/
+.DS_Store
+*.DS_Store
+.docker-local/
+release/
+.claude/
+.claudeignore
+CLAUDE.md
+scripts/backups/
+
+# Ảnh đính kèm lưu cục bộ khi chạy backend ngoài Docker
+/data/
+
+### Python ###
+__pycache__/
+*.pyc

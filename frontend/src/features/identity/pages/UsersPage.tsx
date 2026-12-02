@@ -12,6 +12,7 @@ import {
   QueryError,
   RoleBadge,
   StatusBadge,
+  TableSkeleton,
 } from '../../../shared/components/ui';
 import { DataTable, Pagination } from '../../../shared/components/DataTable';
 import { useTableSearchParams } from '../../../shared/hooks/useTableSearchParams';
@@ -194,9 +195,7 @@ function ReadyUsers({ policy }: { policy: UiPolicy }) {
   return (
     <>
       <PageHeader
-        eyebrow="QUẢN TRỊ TRUY CẬP"
         title="Tài khoản"
-        description="Quản lý thành viên, vai trò và quyền truy cập vào gara."
         actions={
           <Button
             variant="primary"
@@ -222,8 +221,8 @@ function ReadyUsers({ policy }: { policy: UiPolicy }) {
           sortDir={sortDir}
           onChange={table.update}
         />
-        {users.isPending || !ready ? (
-          <Loading />
+        {users.isPending || (!users.data && !ready) ? (
+          <TableSkeleton columns={columns.length} rows={6} label="Đang tải danh sách tài khoản…" />
         ) : users.error ? (
           <QueryError
             error={users.error}
@@ -246,8 +245,10 @@ function ReadyUsers({ policy }: { policy: UiPolicy }) {
                 caption="Danh sách tài khoản"
                 columns={columns}
                 data={users.data.content}
-                busy={users.isFetching}
+                busy={users.isFetching || !ready}
                 hideOnMobile={['email', 'createdAt']}
+                emptyTitle="Không có tài khoản phù hợp"
+                emptyDescription="Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc trạng thái."
               />
             )}
             <Pagination

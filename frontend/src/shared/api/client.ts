@@ -18,11 +18,12 @@ export function configureSession(token: string | null, onExpired: () => void) {
   session.generation++;
 }
 interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
   body?: unknown;
   signal?: AbortSignal;
   authenticated?: boolean;
   binary?: boolean;
+  credentials?: 'include' | 'omit';
 }
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -31,10 +32,11 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   const generation = session.generation;
   const token = options.authenticated === false ? null : session.token;
   const headers: Record<string, string> = {
-    Accept: options.binary ? 'text/csv, application/json' : 'application/json',
+    Accept: options.binary ? '*/*' : 'application/json',
   };
   if (token) headers.Authorization = `Bearer ${token}`;
-  if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+  const multipart = options.body instanceof FormData;
+  if (options.body !== undefined && !multipart) headers['Content-Type'] = 'application/json';
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), env.requestTimeoutMs);
   const signal = options.signal
@@ -45,19 +47,27 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       throw new DOMException('Session changed', 'AbortError');
   };
   try {
-    const response = await fetch(`${env.apiBase.replace(/\/$/, '')}${path}`, {
+    const base = env.apiBase.replace(/\/$/, '');
+    const cleanPath = base.endsWith('/api/v1') && path.startsWith('/api/v1/') ? path.slice('/api/v1'.length) : path;
+    const url = `${base}${cleanPath.startsWith("/") ? "" : "/"}${cleanPath}`;
+    const response = await fetch(url, {
       method: options.method ?? 'GET',
       headers,
       signal,
-      credentials: 'omit',
+      credentials: options.credentials ?? 'omit',
       cache: 'no-store',
-      body: options.body === undefined ? undefined : encodeJson(options.body),
+      body: multipart
+        ? (options.body as FormData)
+        : options.body === undefined
+          ? undefined
+          : encodeJson(options.body),
     });
     assertSession();
+    // Nội dung nhị phân (CSV, ảnh, PDF): mọi phản hồi thành công không phải JSON envelope.
     if (
       options.binary &&
       response.ok &&
-      response.headers.get('content-type')?.includes('text/csv')
+      !response.headers.get('content-type')?.includes('application/json')
     ) {
       const blob = await response.blob();
       assertSession();
@@ -85,7 +95,9 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
             ),
           )
         : {};
-      const error = new ApiError(response.status, payload.code, fields);
+      const detail =
+        typeof payload.detail === 'string' && payload.detail.length <= 300 ? payload.detail : undefined;
+      const error = new ApiError(response.status, payload.code, fields, false, detail);
       if (
         token &&
         response.status === 401 &&

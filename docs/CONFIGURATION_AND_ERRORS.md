@@ -7,6 +7,7 @@
 Secret, URL, issuer, audience, thời hạn token, chi phí BCrypt và origin CORS lấy từ môi trường. Secret không có giá trị dự phòng. Giá trị policy được bind vào `@ConfigurationProperties`, đăng ký tại configuration và kiểm tra khi khởi động.
 
 - `AuthProperties`, `BootstrapProperties`: JWT, CORS (AUTH_CORS_MAX_AGE mặc định 1h, không âm) và khởi tạo admin chủ động.
+- `BrowserSessionProperties`: `KEYCLOAK_TOKEN_URI` (mặc định endpoint token của issuer), `KEYCLOAK_BROWSER_CLIENT_ID=autogarage-frontend`, `AUTH_SESSION_REQUEST_TIMEOUT=10s` dương, `AUTH_SESSION_COOKIE_SECURE=true`. Compose local đặt endpoint nội bộ và Secure=false cho HTTP. Cookie refresh chỉ tại `/api/v1/auth/session`; kiểm tra Origin allowlist, không thay cơ chế Bearer của API nghiệp vụ. Xem `KEYCLOAK_SETUP.md`.
 - `PasswordProperties`: `AUTH_PASSWORD_MIN_LENGTH`, mặc định 12, cho phép 12–72. Service dùng cùng `PasswordPolicy` cho create user, đổi mật khẩu và bootstrap. Giới hạn 72 byte UTF-8 là ràng buộc của BCrypt; không cho tăng bằng env. Độ dài tối thiểu đếm Unicode code point.
 - `PaginationProperties`: `PAGINATION_DEFAULT_SIZE=20`, `PAGINATION_MAX_SIZE=100`, `PAGINATION_MAX_PAGE=100000`. Default size không được vượt max size; hard ceiling cấu hình max size là 1000. Controller và service dùng chung `PaginationPolicy`; từ chối unpaged để tránh truy vấn không giới hạn. Allowlist trường sort vẫn thuộc contract API.
 - `ReportProperties`: `REPORT_MAX_PERIOD=366d`; giới hạn phải dương. So sánh toàn bộ Duration, không cắt phần lẻ ngày.
@@ -37,6 +38,18 @@ Xem đầy đủ biến trong `.env.example`. `scripts/import-local-env.ps1` đ�
 - FK/CHECK/NOT NULL không được tự đổi thành lỗi trùng username/email. Lỗi kỹ thuật không xác định, SQL sai hoặc bug chương trình: 500 / 4001; giữ rollback và thông báo an toàn.
 
 `SafeFailureLog` của ứng dụng ghi loại exception, chuỗi cause và tối đa 12 stack frame mỗi cause; bỏ message exception để tránh log SQL, credential hoặc nội dung provider. Response không chứa stack trace, password/hash, token, SQL hay thông tin kết nối. Không nuốt exception hoặc đổi mọi RuntimeException thành BAD_REQUEST; JSON chỉ bắt JacksonException tại boundary parse input.
+
+## Chính sách xưởng và quyền tiếp nhận (24/10/2026)
+
+- `WorkshopProperties` bind `garage.workshop`: `WORKSHOP_DEFAULT_SERVICE_MINUTES=60` là thời lượng khi dịch vụ chưa có thời lượng chuẩn; `WORKSHOP_RESERVATION_HOLD=30m` là thời hạn giữ khoang. Các giá trị phải dương.
+- `WORKSHOP_MAX_ATTACHMENT_BYTES=15728640` và `WORKSHOP_MAX_UPLOAD_REQUEST_BYTES=16777216` áp dụng cả service lẫn multipart HTTP. Giới hạn request phải lớn hơn giới hạn một tệp để chứa metadata. Vượt giới hạn multipart trả HTTP 413 / code 2013 với cùng ApiResponse; lỗi đọc/hash tệp trả 500 và giữ cause an toàn.
+- Các controller lịch ca/khoang/nhân viên dùng `PAGINATION_DEFAULT_SIZE` khi không truyền `size`, không tự cố định 20.
+- Actor ghi dữ liệu lấy từ principal; không còn fallback user ID 1. `GET /api/v1/customers/me` trả hồ sơ gắn với tài khoản; danh bạ khách hàng và sửa điều khoản tài chính chỉ dành ADMIN/RECEPTIONIST.
+- Danh sách xe/lịch hẹn của CUSTOMER được bind theo customer ID từ tài khoản. Truy cập ID/mã/timeline kiểm tra quyền đối tượng; role/customerId/actorUserId từ request không thay thế principal. Kỹ thuật viên tra cứu xe được phân công qua ID; danh sách xe toàn cục chỉ dành ADMIN/RECEPTIONIST, CUSTOMER có danh sách riêng.
+- QC phải qua `/api/v1/quality-checks`; endpoint ghi biên bản chung từ chối `checkType=QC` để không bỏ qua kiểm tra công việc, timer và phân công QC.
+- QC POST chỉ dành TECHNICIAN đang có hồ sơ nhân viên active, `can_qc=true` và phân công QC trên đúng phiếu. Không có hồ sơ hoặc phân công bị từ chối 403 trước mutation. Metadata tệp/biên bản kiểm tra kiểm tra ownership/assignment bằng ObjectAccessService; danh sách theo phiếu/biên bản cũng kiểm tra quyền trước truy vấn dữ liệu.
+- Hạ tầng giữ kho/thông báo/giải phóng khoang/bảo hành lỗi sẽ làm nghiệp vụ thất bại và rollback transaction, không giả vờ hoàn tất. Tiếp nhận thiếu RepairWorkflow trả 503 thay vì sinh ID phiếu giả.
+- Giới hạn hiện hữu: upload hiện chỉ ghi metadata, hash và storage key; chưa có implementation lưu/đọc nội dung tệp. Thay đổi này không triển khai một storage system mới.
 
 ## Kiểm chứng
 

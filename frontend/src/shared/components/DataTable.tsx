@@ -1,37 +1,52 @@
+import type { ReactNode } from 'react';
 import { flexRender, getCoreRowModel, useReactTable, type ColumnDef } from '@tanstack/react-table';
 import type { Page, UiPolicy } from '../types/contracts';
-import { Button, Empty } from './ui';
+import { Button, Empty, TableSkeleton } from './ui';
 import { pageSizes } from '../config/policy';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { pageEntries } from '../utils/pagination';
-export function DataTable<T extends { id: string }>({
+export function DataTable<T extends { id: string | number }>({
   columns,
   data,
   busy = false,
+  loading = false,
+  skeletonRows = 6,
   caption,
   hideOnMobile = [],
+  emptyTitle = 'Không có kết quả',
+  emptyDescription = 'Thử thay đổi bộ lọc hoặc quay lại khi có dữ liệu mới.',
+  emptyAction,
 }: {
   columns: ColumnDef<T>[];
   data: T[];
   busy?: boolean;
+  loading?: boolean;
+  skeletonRows?: number;
   caption: string;
   hideOnMobile?: string[];
+  emptyTitle?: string;
+  emptyDescription?: string;
+  emptyAction?: ReactNode;
 }) {
   const table = useReactTable({
     columns,
     data,
     getCoreRowModel: getCoreRowModel(),
-    getRowId: (row) => row.id,
+    getRowId: (row) => String(row.id),
     manualPagination: true,
     manualSorting: true,
   });
-  if (!data.length)
+  if (loading && !data.length) {
     return (
-      <Empty
-        title="Không có kết quả"
-        description="Thử thay đổi bộ lọc hoặc quay lại khi có dữ liệu mới."
+      <TableSkeleton
+        columns={Math.max(1, columns.length)}
+        rows={skeletonRows}
+        label={`Đang tải ${caption.toLowerCase()}…`}
       />
     );
+  }
+  if (!data.length)
+    return <Empty title={emptyTitle} description={emptyDescription} action={emptyAction} />;
   return (
     <div className="table-scroll" aria-busy={busy}>
       <table className="data-table">
@@ -39,31 +54,45 @@ export function DataTable<T extends { id: string }>({
         <thead>
           {table.getHeaderGroups().map((group) => (
             <tr key={group.id}>
-              {group.headers.map((header) => (
-                <th
-                  key={header.id}
-                  scope="col"
-                  className={hideOnMobile.includes(header.column.id) ? 'mobile-hidden' : ''}
-                >
-                  {header.isPlaceholder
-                    ? null
-                    : flexRender(header.column.columnDef.header, header.getContext())}
-                </th>
-              ))}
+              {group.headers.map((header) => {
+                const alignRight =
+                  (header.column.columnDef.meta as { align?: string } | undefined)?.align ===
+                  'right';
+                const classes = [
+                  hideOnMobile.includes(header.column.id) ? 'mobile-hidden' : '',
+                  alignRight ? 'num-col' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ');
+                return (
+                  <th key={header.id} scope="col" className={classes || undefined}>
+                    {header.isPlaceholder
+                      ? null
+                      : flexRender(header.column.columnDef.header, header.getContext())}
+                  </th>
+                );
+              })}
             </tr>
           ))}
         </thead>
         <tbody>
           {table.getRowModel().rows.map((row) => (
             <tr key={row.id}>
-              {row.getVisibleCells().map((cell) => (
-                <td
-                  key={cell.id}
-                  className={hideOnMobile.includes(cell.column.id) ? 'mobile-hidden' : ''}
-                >
-                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                </td>
-              ))}
+              {row.getVisibleCells().map((cell) => {
+                const alignRight =
+                  (cell.column.columnDef.meta as { align?: string } | undefined)?.align === 'right';
+                const classes = [
+                  hideOnMobile.includes(cell.column.id) ? 'mobile-hidden' : '',
+                  alignRight ? 'num-col' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ');
+                return (
+                  <td key={cell.id} className={classes || undefined}>
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  </td>
+                );
+              })}
             </tr>
           ))}
         </tbody>

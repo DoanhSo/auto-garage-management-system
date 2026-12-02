@@ -1,0 +1,126 @@
+:root {
+  /* Palette - Light */
+  --bg: #f6f8fb;
+  --surface: #ffffff;
+  --surface-muted: #f1f5f9;
+  --surface-hover: #f8fafc;
+  --surface-elevated: #ffffff;
+  --sidebar-bg: #ffffff;
+  --header-bg: #ffffff;
+
+  --text: #172338;
+  --text-strong: #0f172a;
+  --text-muted: #526278;
+  --text-subtle: #64748b;
+  --muted: var(--text-muted);
+
+  --border: #e3e8f0;
+  --border-light: #edf1f7;
+  --border-strong: #cbd5e1;
+
+  --primary: #245bdb;
+  --primary-hover: #1d4ed8;
+  --primary-bg: #edf3ff;
+  --primary-fg: #ffffff;
+
+  --success: #047857;
+  --success-bg: #ecfdf5;
+  --warning: #b45309;
+  --warning-bg: #fffbeb;
+  --danger: #b42335;
+  --danger-hover: #991b2b;
+  --danger-bg: #fff1f2;
+  --info: #0369a1;
+  --info-bg: #f0f9ff;
+
+  --focus-ring: #93b4ff;
+  --focus-shadow: 0 0 0 3px rgba(36, 91, 219, 0.16);
+  --overlay-bg: rgba(15, 23, 42, 0.48);
+
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 10px 28px rgba(15, 23, 42, 0.12);
+  --shadow-lg: 0 20px 44px rgba(15, 23, 42, 0.16);
+
+  /* Layout & Density */
+  --sidebar: 248px;
+  --header-h: 52px;
+  --control-h: 36px;
+  --control-h-sm: 32px;
+  --control-h-xs: 28px;
+  --form-gap: 12px;
+  --field-gap: 5px;
+  --block-pad: 16px;
+
+  /* Radii */
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+}
+
+[data-theme='dark'],
+.dark {
+  color-scheme: dark;
+
+  --bg: #0f172a;
+  --surface: #162033;
+  --surface-muted: #1e293b;
+  --surface-hover: #233047;
+  --surface-elevated: #1b273d;
+  --sidebar-bg: #111827;
+  --header-bg: #111827;
+
+  --text: #f1f5f9;
+  --text-strong: #ffffff;
+  --text-muted: #94a3b8;
+  --text-subtle: #94a3b8;
+  --muted: var(--text-muted);
+
+  --border: #2a374d;
+  --border-light: #222e42;
+  --border-strong: #3b4b66;
+
+  --primary: #60a5fa;
+  --primary-hover: #93c5fd;
+  --primary-bg: rgba(96, 165, 250, 0.16);
+  --primary-fg: #0b1220;
+
+  --success: #34d399;
+  --success-bg: rgba(52, 211, 153, 0.14);
+  --warning: #fbbf24;
+  --warning-bg: rgba(251, 191, 36, 0.14);
+  --danger: #f87171;
+  --danger-hover: #fca5a5;
+  --danger-bg: rgba(248, 113, 113, 0.16);
+  --info: #38bdf8;
+  --info-bg: rgba(56, 189, 248, 0.14);
+
+  --focus-ring: #93c5fd;
+  --focus-shadow: 0 0 0 3px rgba(147, 197, 253, 0.24);
+  --overlay-bg: rgba(2, 6, 23, 0.72);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 20px 44px rgba(0, 0, 0, 0.56);
+}
+
+/* Compact height scaling for low-height laptop screens (~700px) */
+@media (max-height: 760px) {
+  :root {
+    --control-h: 32px;
+    --control-h-sm: 28px;
+    --control-h-xs: 26px;
+    --form-gap: 8px;
+    --field-gap: 4px;
+    --block-pad: 12px;
+    --header-h: 46px;
+  }
+}
+
+/* Touch screens: expand interactive hit targets to >= 44px */
+@media (pointer: coarse) {
+  :root {
+    --control-h: 44px;
+    --control-h-sm: 44px;
+    --control-h-xs: 36px;
+  }
+}

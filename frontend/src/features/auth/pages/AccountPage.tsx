@@ -1,137 +1,43 @@
-import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { KeyRound, ShieldCheck } from 'lucide-react';
+import { ExternalLink, KeyRound, LogOut, ShieldCheck, UserRound } from 'lucide-react';
 import { useAuth } from '../../../app/providers/AuthProvider';
-import { useUiPolicy } from '../../../shared/config/policy';
+import { env } from '../../../shared/config/env';
 import {
   Button,
-  ConfirmDialog,
-  Field,
-  FormError,
   Loading,
   PageHeader,
-  PasswordInput,
   QueryError,
   ReadOnlyField,
   RoleBadge,
+  StatusBadge,
 } from '../../../shared/components/ui';
-import { useChangePasswordMutation } from '../hooks/useAuthQueries';
-import { passwordChangeSchema, passwordRequirement } from '../schemas/authSchemas';
-import { ApiError, applyFormError } from '../../../shared/api/errors';
-import type { UiPolicy } from '../../../shared/types/contracts';
-import { useUnsavedChangesGuard } from '../../../shared/hooks/useUnsavedChangesGuard';
-function PasswordForm({ policy }: { policy: UiPolicy }) {
-  const { clearSession } = useAuth();
-  const mutation = useChangePasswordMutation();
-  const {
-    register,
-    handleSubmit,
-    reset,
-    setError,
-    formState: { errors, isDirty },
-  } = useForm<{
-    currentPassword: string;
-    newPassword: string;
-    confirmPassword: string;
-  }>({
-    resolver: zodResolver(passwordChangeSchema(policy)),
-    mode: 'onBlur',
-    defaultValues: {
-      currentPassword: '',
-      newPassword: '',
-      confirmPassword: '',
-    },
-  });
-  const blocker = useUnsavedChangesGuard(isDirty && !mutation.isPending);
-  const { reset: resetMutation } = mutation;
-  useEffect(() => () => resetMutation(), [resetMutation]);
-  const submit = handleSubmit(async (values) => {
-    if (mutation.isPending) return;
-    try {
-      await mutation.mutateAsync({
-        currentPassword: values.currentPassword,
-        newPassword: values.newPassword,
-      });
-      reset();
-      clearSession('Mật khẩu đã thay đổi. Vui lòng đăng nhập lại bằng mật khẩu mới.');
-    } catch (error) {
-      if (error instanceof ApiError && error.code === 3005)
-        setError(
-          'currentPassword',
-          { message: 'Mật khẩu hiện tại chưa đúng.' },
-          { shouldFocus: true },
-        );
-      else applyFormError(error, setError, ['currentPassword', 'newPassword']);
-    } finally {
-      mutation.reset();
-    }
-  });
-  return (
-    <>
-      <form noValidate onSubmit={submit} className="form-stack">
-        <Field label="Mật khẩu hiện tại" required error={errors.currentPassword?.message}>
-          <PasswordInput
-            {...register('currentPassword')}
-            autoComplete="current-password"
-            disabled={mutation.isPending}
-          />
-        </Field>
-        <Field
-          label="Mật khẩu mới"
-          required
-          hint={passwordRequirement(policy)}
-          error={errors.newPassword?.message}
-        >
-          <PasswordInput
-            {...register('newPassword')}
-            autoComplete="new-password"
-            disabled={mutation.isPending}
-          />
-        </Field>
-        <Field label="Xác nhận mật khẩu mới" required error={errors.confirmPassword?.message}>
-          <PasswordInput
-            {...register('confirmPassword')}
-            autoComplete="new-password"
-            disabled={mutation.isPending}
-          />
-        </Field>
-        <FormError message={errors.root?.server?.message} />
-        <p className="field-hint">
-          Sau khi thay đổi, mọi token của tài khoản sẽ bị thu hồi. Bạn cần đăng nhập lại.
-        </p>
-        <div className="form-actions">
-          <Button disabled={!isDirty || mutation.isPending} onClick={() => reset()}>
-            Đặt lại
-          </Button>
-          <Button variant="primary" type="submit" pending={mutation.isPending}>
-            <KeyRound size={16} />
-            Đổi mật khẩu
-          </Button>
-        </div>
-      </form>
-      <ConfirmDialog
-        open={blocker.state === 'blocked'}
-        title="Rời form đổi mật khẩu?"
-        description="Thông tin chưa lưu sẽ được xóa."
-        onCancel={() => blocker.reset?.()}
-        onConfirm={() => blocker.proceed?.()}
-        confirmLabel="Rời trang"
-      />
-    </>
-  );
-}
+import { initials, money } from '../../../shared/utils/format';
+import { customerTypeLabels } from '../../../shared/types/contracts';
+import { useMyCustomerQuery } from '../../customer/hooks/useCustomers';
+import { useLogoutMutation } from '../hooks/useAuthQueries';
+
 export function AccountPage() {
   const { user } = useAuth();
-  const policy = useUiPolicy();
+  const logout = useLogoutMutation();
+  const isCustomer = user?.role === 'CUSTOMER';
+  const customer = useMyCustomerQuery(isCustomer);
   if (!user) return null;
+  const keycloakAccountUrl = `${env.keycloakPublicOrigin.replace(/\/$/, '')}/account/`;
   return (
     <>
-      <PageHeader
-        eyebrow="KHÔNG GIAN CÁ NHÂN"
-        title="Tài khoản của tôi"
-        description="Thông tin truy cập và bảo mật tài khoản."
-      />
+      <PageHeader title="Tài khoản của tôi" />
+      <div className="account-profile-banner panel">
+        <span className="avatar avatar-lg">{initials(user.fullName)}</span>
+        <div className="account-profile-info">
+          <strong>{user.fullName}</strong>
+          <span>
+            @{user.username} {user.email ? `· ${user.email}` : ''}
+          </span>
+        </div>
+        <div className="account-profile-badges">
+          <RoleBadge role={user.role} />
+          <StatusBadge active={user.active} />
+        </div>
+      </div>
       <div className="account-grid">
         <section className="panel">
           <div className="section-heading">
@@ -145,28 +51,78 @@ export function AccountPage() {
             <ReadOnlyField label="Vai trò">
               <RoleBadge role={user.role} />
             </ReadOnlyField>
+            {user.identityId && (
+              <ReadOnlyField label="Mã định danh (Keycloak)">
+                <code>{user.identityId}</code>
+              </ReadOnlyField>
+            )}
           </dl>
           <p className="field-hint">
             Liên hệ quản trị viên khi cần cập nhật thông tin hoặc quyền truy cập.
           </p>
         </section>
+        {isCustomer && (
+          <section className="panel">
+            <div className="section-heading">
+              <UserRound size={20} />
+              <h2>Hồ sơ khách hàng &amp; Chính sách công nợ</h2>
+            </div>
+            {customer.isPending ? (
+              <Loading label="Đang tải hồ sơ khách hàng…" />
+            ) : customer.error ? (
+              <QueryError
+                error={customer.error}
+                retry={() => {
+                  void customer.refetch();
+                }}
+              />
+            ) : (
+              <dl className="detail-list">
+                <ReadOnlyField label="Mã khách hàng">{customer.data.customerCode}</ReadOnlyField>
+                <ReadOnlyField label="Số điện thoại">{customer.data.phone}</ReadOnlyField>
+                <ReadOnlyField label="Phân loại">
+                  {customerTypeLabels[customer.data.customerType]}
+                </ReadOnlyField>
+                <ReadOnlyField label="Hạn mức tín dụng">
+                  {money(customer.data.creditLimit)}
+                </ReadOnlyField>
+                <ReadOnlyField label="Kỳ hạn thanh toán">
+                  {customer.data.paymentTermDays} ngày
+                </ReadOnlyField>
+              </dl>
+            )}
+          </section>
+        )}
         <section className="panel">
           <div className="section-heading">
             <KeyRound size={20} />
-            <h2>Đổi mật khẩu</h2>
+            <h2>Bảo mật &amp; Phiên đăng nhập</h2>
           </div>
-          {policy.isPending ? (
-            <Loading />
-          ) : policy.error ? (
-            <QueryError
-              error={policy.error}
-              retry={() => {
-                void policy.refetch();
+          <p className="field-hint">
+            Mật khẩu, xác thực hai lớp (2FA) và thông tin liên hệ được bảo vệ tập trung. Bạn có thể
+            cập nhật mật khẩu hoặc thu hồi các phiên đang hoạt động bất cứ lúc nào.
+          </p>
+          <div className="form-actions">
+            <a
+              className="button"
+              href={keycloakAccountUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <ExternalLink size={16} />
+              Mở cổng tài khoản Keycloak
+            </a>
+            <Button
+              variant="primary"
+              pending={logout.isPending}
+              onClick={() => {
+                void logout.mutateAsync();
               }}
-            />
-          ) : (
-            <PasswordForm policy={policy.data} />
-          )}
+            >
+              <LogOut size={16} />
+              Thu hồi mọi phiên đăng nhập
+            </Button>
+          </div>
         </section>
       </div>
     </>

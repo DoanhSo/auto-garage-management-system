@@ -18,6 +18,7 @@ export const policySchema = z
         return false;
       }
     }),
+    vatRatePercent: z.number().min(0).max(100),
   })
   .refine((value) => value.paginationDefaultSize <= value.paginationMaxSize);
 export function useUiPolicy() {

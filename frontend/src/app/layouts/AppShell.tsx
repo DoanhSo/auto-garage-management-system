@@ -1,96 +1,127 @@
-import { useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import {
-  Bell,
-  ChartNoAxesCombined,
-  ChevronRight,
-  History,
-  LogOut,
-  Menu,
-  ShieldCheck,
-  Users,
-  Wrench,
-  X,
-} from 'lucide-react';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { House, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Sun, Wrench, X } from 'lucide-react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useAuth } from '../providers/AuthProvider';
+import { useTheme } from '../providers/ThemeProvider';
 import { useMeQuery, useLogoutMutation } from '../../features/auth/hooks/useAuthQueries';
 import { useUnreadCountQuery } from '../../features/notification/hooks/useNotifications';
+import { NotificationPopover } from '../../features/notification/components/NotificationPopover';
 import { Button } from '../../shared/components/ui';
 import { initials } from '../../shared/utils/format';
-const links = [
-  {
-    to: '/admin/reports',
-    label: 'Báo cáo',
-    icon: ChartNoAxesCombined,
-    admin: true,
-  },
-  { to: '/admin/users', label: 'Tài khoản', icon: Users, admin: true },
-  { to: '/admin/audit', label: 'Nhật ký', icon: History, admin: true },
-  { to: '/notifications', label: 'Thông báo', icon: Bell, admin: false },
-];
+import { isNavActive, navHref } from './navMatch';
+import { navForRole, sections, type NavItem } from './navItems';
+
 export function AppShell() {
   const { user, setCurrentUser } = useAuth();
+  const { resolvedTheme, toggleTheme } = useTheme();
   const me = useMeQuery();
   const logout = useLogoutMutation();
   const unread = useUnreadCountQuery();
   const location = useLocation();
+  const navigate = useNavigate();
   const [mobile, setMobile] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+
   useEffect(() => {
     if (me.data) setCurrentUser(me.data);
   }, [me.data, setCurrentUser]);
-  const allowed = links.filter((link) => !link.admin || user?.role === 'ADMIN');
-  const title =
-    links.find((link) => location.pathname.startsWith(link.to))?.label ?? 'Tài khoản cá nhân';
+
+  const labelOf = (link: NavItem) =>
+    user?.role === 'CUSTOMER' && link.customerLabel
+      ? link.customerLabel
+      : user?.role === 'TECHNICIAN' && link.technicianLabel
+        ? link.technicianLabel
+        : link.label;
+
+  const allowed = navForRole(user?.role);
+  const currentLink = allowed.find((link) =>
+    isNavActive(link, location.pathname, location.search, allowed),
+  );
+  const title = currentLink ? labelOf(currentLink) : 'Tài khoản cá nhân';
+
   const nav = (close?: () => void) => (
     <nav className="main-navigation" aria-label="Điều hướng chính">
-      <span className="nav-heading">KHÔNG GIAN LÀM VIỆC</span>
-      {allowed.map(({ to, label, icon: Icon }) => (
-        <NavLink
-          key={to}
-          to={to}
-          onClick={close}
-          className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
-        >
-          <Icon size={19} aria-hidden />
-          <span>{label}</span>
-          {to === '/notifications' && unread.data !== undefined && BigInt(unread.data) > 0n && (
-            <span className="nav-count">{BigInt(unread.data) > 99n ? '99+' : unread.data}</span>
-          )}
-        </NavLink>
-      ))}
-      <span className="nav-heading account-nav-heading">CÁ NHÂN</span>
-      <NavLink
-        to="/account/security"
-        onClick={close}
-        className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
-      >
-        <ShieldCheck size={19} />
-        <span>Tài khoản của tôi</span>
-      </NavLink>
+      {sections.map((section, index) => {
+        const items = allowed.filter((link) => link.section === section);
+        if (items.length === 0) return null;
+        return (
+          <div key={section} className="nav-group">
+            <span className={`nav-heading ${index > 0 ? 'account-nav-heading' : ''}`}>
+              {section}
+            </span>
+            {items.map((link) => {
+              const { to, icon: Icon } = link;
+              const label = labelOf(link);
+              const href = navHref(link);
+              // Several entries can open the same page on different tabs, so highlight by tab, not path.
+              const active = isNavActive(link, location.pathname, location.search, allowed);
+              return (
+                <Fragment key={href}>
+                  <NavLink
+                    to={href}
+                    onClick={close}
+                    title={collapsed ? label : undefined}
+                    aria-current={active ? 'page' : undefined}
+                    className={`nav-item ${active ? 'active' : ''}`}
+                  >
+                    <Icon size={19} aria-hidden />
+                    <span className="nav-item-label">{label}</span>
+                    {to === '/notifications' &&
+                      unread.data !== undefined &&
+                      BigInt(unread.data) > 0n && (
+                        <span className="nav-count">
+                          {BigInt(unread.data) > 99n ? '99+' : unread.data}
+                        </span>
+                      )}
+                  </NavLink>
+                </Fragment>
+              );
+            })}
+          </div>
+        );
+      })}
     </nav>
   );
+
   return (
-    <div className="app-layout">
+    <div className={`app-layout ${collapsed ? 'sidebar-collapsed' : ''}`}>
       <aside className="sidebar">
-        <NavLink
-          to={user?.role === 'ADMIN' ? '/admin/reports' : '/notifications'}
-          className="brand"
-        >
-          <span className="brand-mark">
-            <Wrench size={22} />
-          </span>
-          <span>
-            AutoGarage<small>GARAGE WORKSPACE</small>
-          </span>
-        </NavLink>
+        <div className="sidebar-brand-row">
+          <NavLink to="/" className="brand" title="Về trang chủ AutoGarage">
+            <span className="brand-mark">
+              <Wrench size={20} />
+            </span>
+            <span className="brand-text">
+              AutoGarage<small>Quản lý gara</small>
+            </span>
+          </NavLink>
+          <button
+            type="button"
+            className="sidebar-collapse-btn"
+            onClick={() => setCollapsed((prev) => !prev)}
+            aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+            title={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+          >
+            {collapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={17} />}
+          </button>
+        </div>
         {nav()}
+        <NavLink
+          to="/"
+          end
+          className="nav-item home-link"
+          title={collapsed ? 'Trang chủ' : undefined}
+        >
+          <House size={19} aria-hidden />
+          <span className="nav-item-label">Trang chủ</span>
+        </NavLink>
         <div className="sidebar-footer">
           <span className="avatar">{initials(user?.fullName ?? '')}</span>
-          <div>
+          <div className="sidebar-user-meta">
             <strong>{user?.fullName}</strong>
-            <span>{user?.username}</span>
+            <span>@{user?.username}</span>
           </div>
         </div>
       </aside>
@@ -98,55 +129,46 @@ export function AppShell() {
         <header className="app-header">
           <div className="breadcrumb">
             <Button
-              className="mobile-menu"
-              variant="ghost"
-              aria-label="Mở menu"
-              onClick={() => setMobile(true)}
               ref={trigger}
+              variant="ghost"
+              className="mobile-menu"
+              aria-label="Mở menu điều hướng"
+              aria-expanded={mobile}
+              onClick={() => setMobile(true)}
             >
               <Menu size={20} />
             </Button>
-            <span>Không gian làm việc</span>
-            <ChevronRight size={14} aria-hidden />
             <strong>{title}</strong>
           </div>
           <div className="header-actions">
-            <NavLink
-              className="bell-button"
-              to="/notifications"
-              aria-label={`Thông báo${unread.data ? ' — ' + unread.data + ' chưa đọc' : ''}`}
-            >
-              <Bell size={20} />
-              {unread.data !== undefined && BigInt(unread.data) > 0n && (
-                <span className="bell-dot" />
-              )}
-            </NavLink>
-            <span className="header-name">{user?.fullName}</span>
             <Button
               variant="ghost"
-              pending={logout.isPending}
-              onClick={() => logout.mutate()}
-              aria-label="Đăng xuất"
+              onClick={toggleTheme}
+              aria-label={
+                resolvedTheme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'
+              }
+              title={
+                resolvedTheme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'
+              }
             >
-              <LogOut size={18} />
+              {resolvedTheme === 'dark' ? <Sun size={17} aria-hidden /> : <Moon size={17} aria-hidden />}
+            </Button>
+            <NotificationPopover />
+            <Button
+              variant="ghost"
+              onClick={async () => {
+                await logout.mutateAsync();
+                navigate('/login');
+              }}
+              aria-label="Đăng xuất khỏi hệ thống"
+              pending={logout.isPending}
+            >
+              <LogOut size={17} />
               <span className="logout-label">Đăng xuất</span>
             </Button>
           </div>
         </header>
-        {me.error && (
-          <div className="session-banner" role="status">
-            Chưa thể kiểm tra lại thông tin tài khoản.{' '}
-            <button
-              type="button"
-              onClick={() => {
-                void me.refetch();
-              }}
-            >
-              Thử lại
-            </button>
-          </div>
-        )}
-        <main id="main-content" className="workspace">
+        <main className="workspace" id="main-content" tabIndex={-1}>
           <Outlet />
         </main>
       </div>
@@ -155,20 +177,25 @@ export function AppShell() {
           <Dialog.Overlay className="overlay" />
           <Dialog.Content
             className="mobile-nav"
-            onCloseAutoFocus={(event) => {
-              event.preventDefault();
+            aria-label="Thanh điều hướng di động"
+            onCloseAutoFocus={(e) => {
+              e.preventDefault();
               trigger.current?.focus();
             }}
           >
-            <div className="mobile-nav-header">
-              <Dialog.Title>AutoGarage</Dialog.Title>
+            <Dialog.Title className="sr-only">Điều hướng</Dialog.Title>
+            <Dialog.Description className="sr-only">Chọn chức năng của gara.</Dialog.Description>
+            <div className="drawer-header">
+              <span className="brand-mark">
+                <Wrench size={20} />
+              </span>
+              <span>AutoGarage</span>
               <Dialog.Close asChild>
-                <Button variant="ghost" aria-label="Đóng menu">
-                  <X size={20} />
+                <Button variant="ghost" aria-label="Đóng thanh điều hướng">
+                  <X size={18} />
                 </Button>
               </Dialog.Close>
             </div>
-            <Dialog.Description className="sr-only">Chọn phân hệ làm việc</Dialog.Description>
             {nav(() => setMobile(false))}
           </Dialog.Content>
         </Dialog.Portal>
